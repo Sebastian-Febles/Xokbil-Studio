@@ -1,7 +1,23 @@
+# Dependencias y compilación
 node_modules/
 dist/
 coverage/
+
+# Variables locales (la clave publicable va en .env.local)
 *.local
 .env
 .env.*
 !.env.example
+
+# Supabase CLI
+supabase/.temp/
+
+# Herramientas locales
+.claude/settings.local.json
+.xok-qa/
+
+# Reportes de entrega (Word); se comparten por fuera del repositorio
+docs/entregas/
+
+# Contexto interno con datos de contacto del equipo
+docs/CONTEXTO_PROYECTO.md
