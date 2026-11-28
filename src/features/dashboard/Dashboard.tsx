@@ -27,7 +27,8 @@ export function Dashboard({ orders, canSell, canProduce }: {
       return secondDate.localeCompare(firstDate)
     })
     .slice(0, 4)
-  const recentPath = canProduce ? '/produccion' : '/pedidos'
+  // Ventas abre la cuenta del pedido; Producción, la tarjeta en el tablero.
+  const recentPath = canSell ? '/pedidos' : '/produccion'
 
   return <>
     <header className="page-heading dashboard-heading">
@@ -40,7 +41,7 @@ export function Dashboard({ orders, canSell, canProduce }: {
         <h2 id="hero-title">Del pedido a<br className="hero-break" /> la entrega</h2>
         <p>{canSell ? 'Configura prendas, registra pagos y revisa el estado de cada pedido.' : 'Revisa las órdenes y actualiza su avance desde el corte hasta la entrega.'}</p>
         {canSell
-          ? <Link className="button button-light" to="/clientes"><Icon name="plus" />Nuevo pedido</Link>
+          ? <Link className="button button-light" to="/pedidos/configurador"><Icon name="plus" />Nuevo pedido</Link>
           : <Link className="button button-light" to="/produccion"><Icon name="board" />Abrir producción</Link>}
       </div>
     </section>
@@ -48,17 +49,17 @@ export function Dashboard({ orders, canSell, canProduce }: {
       <Metric icon="board" label="Órdenes activas" value={totals.active} to={canProduce ? '/produccion?etapa=activas' : undefined} />
       <Metric icon="check" label="Listas para entrega" value={totals.ready} to={canProduce ? '/produccion?etapa=Listo+para+entrega' : undefined} />
       {canSell && <Metric icon="wallet" label="Saldo por cobrar"
-        value={money.format(orders.reduce((sum, order) => sum + Math.round(order.balance * 100), 0) / 100)} to="/pedidos" />}
+        value={money.format(orders.reduce((sum, order) => sum + Math.round(order.balance * 100), 0) / 100)} to="/pedidos?saldo=pendiente" />}
     </div>
     <section className="card recent" aria-labelledby="recent-title">
       <div className="section-heading">
-        <h2 id="recent-title">{canProduce ? 'Producción del taller' : 'Pedidos recientes'}</h2>
-        <Link className="button button-secondary" to={recentPath}>{canProduce ? 'Ver órdenes' : 'Ver pedidos'}</Link>
+        <h2 id="recent-title">{canSell ? 'Pedidos recientes' : 'Producción del taller'}</h2>
+        <Link className="button button-secondary" to={recentPath}>{canSell ? 'Ver pedidos' : 'Ver órdenes'}</Link>
       </div>
       {recent.length
         ? <ul className="recent-list">
           {recent.map((order) => <li key={order.id}>
-            <Link className="recent-row" to={canProduce ? `/produccion#${order.id}` : `/pedidos/${order.id}`}>
+            <Link className="recent-row" to={canSell ? `/pedidos/${order.id}` : `/produccion#${order.id}`}>
               <span className="icon-tile"><Icon name="orders" /></span>
               <span className="recent-identity"><strong>{order.id}</strong><span>{order.garment}</span></span>
               <StageTag stage={order.stage} />

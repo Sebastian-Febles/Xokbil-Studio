@@ -13,6 +13,14 @@ const nextAction: Record<Stage, string> = {
   Entregado: 'Marcar como entregada',
 }
 
+type View = 'list' | 'board'
+const viewKey = 'xokbil-vista-produccion'
+
+// Recuerda en este dispositivo si se usó la lista o el tablero.
+function savedView(): View {
+  try { return localStorage.getItem(viewKey) === 'board' ? 'board' : 'list' } catch { return 'list' }
+}
+
 export function Production({ orders, advance, canSell, refresh, refreshing }: {
   orders: Order[]
   advance?: (order: Order) => boolean | Promise<boolean>
@@ -22,7 +30,7 @@ export function Production({ orders, advance, canSell, refresh, refreshing }: {
 }) {
   const [params, setParams] = useSearchParams()
   const { hash } = useLocation()
-  const [view, setView] = useState<'list' | 'board'>('list')
+  const [view, setView] = useState<View>(savedView)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [moving, setMoving] = useState<string>()
@@ -31,6 +39,11 @@ export function Production({ orders, advance, canSell, refresh, refreshing }: {
   const filter = requestedStage === 'activas' ? requestedStage : stages.find((stage) => stage === requestedStage) ?? ''
   const visible = filter === 'activas' ? orders.filter(isActiveOrder) : filter ? orders.filter(({ stage }) => stage === filter) : orders
   const visibleStages = filter === 'activas' ? stages.slice(0, -2) : filter ? [filter] : stages
+
+  function chooseView(next: View) {
+    setView(next)
+    try { localStorage.setItem(viewKey, next) } catch { /* La vista se conserva solo mientras la página esté abierta. */ }
+  }
 
   async function move(order: Order) {
     const next = stages[stages.indexOf(order.stage) + 1]
@@ -83,8 +96,8 @@ export function Production({ orders, advance, canSell, refresh, refreshing }: {
         {stages.map((stage) => <option key={stage}>{stage}</option>)}
       </select></label>
       <div className="preview-actions" role="group" aria-label="Vista de producción">
-        <button type="button" className="button button-secondary" aria-pressed={view === 'list'} onClick={() => setView('list')}><Icon name="list" /> Lista</button>
-        <button type="button" className="button button-secondary" aria-pressed={view === 'board'} onClick={() => setView('board')}><Icon name="board" /> Tablero</button>
+        <button type="button" className="button button-secondary" aria-pressed={view === 'list'} onClick={() => chooseView('list')}><Icon name="list" /> Lista</button>
+        <button type="button" className="button button-secondary" aria-pressed={view === 'board'} onClick={() => chooseView('board')}><Icon name="board" /> Tablero</button>
       </div>
       {refresh && <button className="button button-secondary" type="button" disabled={Boolean(moving) || refreshing}
         onClick={() => { setError(''); refresh() }}>{refreshing ? 'Actualizando…' : 'Actualizar tablero'}</button>}
