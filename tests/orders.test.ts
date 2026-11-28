@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  blankDraft, groupWidth, parseCents, quoteOrder, stageCounts, validateStep, type Draft, type Order, type OrderCatalog,
+} from '../src/domain/orders.ts'
+import { orderConfirmation, toDraft } from '../src/features/orders/orderData.ts'
+
+const catalog: OrderCatalog = {
+  fabrics: [{ id: 'fabric-1', name: 'Lino flamé', meters: 12 }],
+  embroideries: [{ id: 'design-1', name: 'Colibrí' }],
+  threads: [{ id: 'thread-1', name: 'Azul' }],
+}
+
+const classic: Draft = {
+  ...blankDraft, quantity: '2', fabricId: 'fabric-1', frontPleats: '10', backPleats: '10',
+  designId: 'design-1', threadId: 'thread-1',
+}
+
+function order(stage: Order['stage']): Order {
+  return { id: stage, customer: 'Cliente', garment: 'Guayabera', specs: '', stage, balance: 0 }
+}
+
+test('una guayabera completa pasa la validación de cada paso', () => {
+  for (const step of [0, 1, 2]) assert.equal(validateStep(classic, step, catalog), undefined)
+})
+
+test('la prenda en blanco exige elegir una tela del catálogo', () => {
+  assert.equal(validateStep(blankDraft, 0, catalog)?.field, 'fabricId')
+  assert.equal(validateStep({ ...classic, fabricId: 'otra' }, 0, catalog)?.field, 'fabricId')
+})
+
+test('la cantidad debe ser entera, positiva y estar presente', () => {
+  for (const quantity of ['', '0', '-3', '1.5']) {
+    assert.equal(validateStep({ ...classic, quantity }, 0, catalog)?.field, 'quantity')
+  }
+})
+
+test('cero alforzas es válido y el ancho máximo se evalúa por grupo', () => {
+  assert.equal(validateStep(blankDraft, 1, catalog), undefined)
+  assert.equal(validateStep({ ...classic, frontPleats: '1.2' }, 1, catalog)?.field, 'frontPleats')
+  assert.equal(groupWidth(10, 1, 1), 19)
+  assert.equal(validateStep({ ...classic, pleatWidth: '1', pleatGap: '1' }, 1, catalog)?.field, 'frontPleats')
+  assert.equal(validateStep({ ...classic, frontPleats: '16', backPleats: '16', pleatWidth: '1', pleatGap: '0' }, 1, catalog), undefined)
+})
+
+test('el bordado debe usar un diseño y un hilo del catálogo', () => {
+  assert.equal(validateStep({ ...classic, designId: 'otro' }, 2, catalog)?.field, 'designId')
+  assert.equal(validateStep({ ...classic, threadId: 'otro' }, 2, catalog)?.field, 'threadId')
+  assert.equal(validateStep({ ...classic, designId: '', threadId: '' }, 2, catalog), undefined)
+})
+
+test('la cotización redondea por centavos y rechaza importes que no corresponden', () => {
+  assert.equal(parseCents('0,29'), 29)
+  for (const invalid of ['', '1.005', '-15', '1e2', '2,000', '90071992547410']) {
+    assert.equal(parseCents(invalid), undefined)
+  }
+  assert.deepEqual(quoteOrder('2', '900.10', '500.05'), {
+    totalCents: 180020, depositCents: 50005, balanceCents: 130015,
+  })
+  assert.equal((quoteOrder('2', '900', '1800.01') as { field: string }).field, 'deposit')
+})
+
+test('el conteo del panel separa órdenes activas y listas para entrega', () => {
+  const orders = [order('Pendiente'), order('En corte'), order('Listo para entrega'), order('Entregado')]
+  assert.deepEqual(stageCounts(orders), { active: 2, ready: 1 })
+})
+
+test('la confirmación envía a Supabase los códigos que valida la base de datos', () => {
+  const input = orderConfirmation('taller', 'cliente', { ...classic, pockets: 'Dos bolsas', placement: 'Espalda' }, '900', '500')
+  assert.equal(input.p_unit_cents, 90000)
+  assert.equal(input.p_deposit_cents, 50000)
+  assert.equal(input.p_garment.pockets, 2)
+  assert.equal(input.p_garment.placement, 'back')
+  assert.equal(input.p_garment.quantity, 2)
+  const plain = orderConfirmation('taller', 'cliente', { ...classic, designId: '' }, '900', '0')
+  assert.equal(plain.p_garment.threadId, null)
+  assert.equal(plain.p_garment.placement, null)
+  assert.throws(() => orderConfirmation('taller', 'cliente', classic, '0', '0'))
+})
+
+test('la ficha guardada se convierte de nuevo en la prenda aprobada', () => {
+  const draft = toDraft({
+    garment: 'Filipina', size: '42', quantity: 3, fabricId: 'fabric-1', pockets: 4,
+    frontPleats: 8, backPleats: 0, pleatWidthCm: 0.4, pleatGapCm: 0.2, embroideryPlacement: 'front-right',
+  })
+  assert.equal(draft.garment, 'Filipina')
+  assert.equal(draft.quantity, '3')
+  assert.equal(draft.pockets, 'Cuatro bolsas')
+  assert.equal(draft.placement, 'Pecho derecho')
+  assert.equal(draft.pleatWidth, '0.4')
+})

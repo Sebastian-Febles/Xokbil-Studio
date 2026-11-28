@@ -1,51 +1,97 @@
 # Xokbil Studio
 
-Aplicación web de demostración para talleres de confección de Tekit. Permite probar el recorrido desde el cliente hasta la entrega con datos ficticios.
+Aplicación web para talleres de confección de Tekit, Yucatán. Mostrador, Producción y Administración trabajan con el mismo folio desde que el cliente aprueba la prenda hasta que la recibe. Los datos y los permisos viven en Supabase.
 
-## Ejecutar
+## Requisitos
 
-Requiere Node.js 22.12 o posterior.
+- Node.js 22.12 o posterior.
+- Acceso al proyecto de Supabase del taller y una cuenta con membresía en el taller.
 
-```sh
-npm ci
-npm run dev
-npm test
-npm run build
+## Configuración
+
+1. Instala las dependencias con `npm ci`.
+2. Copia `.env.example` a `.env.local` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` (la clave **publishable**, que empieza con `sb_publishable_`).
+3. Inicia el servidor con `npm run dev` y abre la URL que indica Vite.
+
+Sin `.env.local` la aplicación muestra **Configuración incompleta**.
+
+## Comandos
+
+| Comando | Uso |
+| --- | --- |
+| `npm run dev` | Servidor de desarrollo |
+| `npm test` | Pruebas de reglas de pedidos e inventario |
+| `npm run build` | Revisión de tipos y compilación en `dist/` |
+| `npm run preview` | Sirve la compilación local |
+
+Las rutas usan fragmentos (`#/pedidos`), así que cualquier servidor estático puede servir `dist/` sin reglas adicionales.
+
+## Cuentas y roles
+
+Crea las cuentas en Supabase en **Authentication → Users → Add user → Create new user**. Después asigna el rol con el UID de la cuenta en SQL Editor:
+
+```sql
+insert into public.workshop_members (workshop_id, user_id, role)
+select id, '<UID de Authentication>'::uuid, 'admin'
+from public.workshops
+where slug = 'xokbil-studio';
 ```
 
-Vite indica la URL de desarrollo en su salida. `npm run preview` sirve la compilación local. Las rutas usan fragmentos, por lo que el servidor estático puede servir `dist/` sin reglas especiales para rutas de la aplicación.
+| Rol | Valor | Puede |
+| --- | --- | --- |
+| Administración | `admin` | Todo: clientes, pedidos, abonos, producción e inventario editable |
+| Mostrador | `counter` | Clientes, pedidos y abonos |
+| Producción | `production` | Tablero de producción, fichas técnicas y consulta del inventario, sin importes ni clientes |
 
-## Demostración
+## Qué hace la aplicación
 
-- **A1.** Desde el panel abre las cinco secciones. El menú se adapta a pantalla estrecha y al rol de demostración.
-- **A4.** En Clientes busca un registro por nombre o teléfono, consulta su historial o registra un cliente de prueba. Usa **Configurar pedido** para llevar ese cliente al formulario.
-- **A7 y A9.** Aplica Clásica Tekit y elige la talla. Revisa frente, espalda y bordado. En Resumen conserva el precio de muestra de $900 por prenda, ingresa un anticipo de $500 y confirma la aprobación. Dos piezas dan un total de $1,800 con saldo de $1,300. El pedido aparece en ventas y en producción con el mismo folio.
-- **A10.** Desde Administración abre Producción, alterna Lista y Tablero y avanza la orden. Al llegar a Listo para entrega, el saldo pendiente bloquea el cierre. Abre la cuenta, registra un abono parcial o usa el saldo completo y vuelve al tablero para entregar. También puedes probar este recorrido con DEMO-001.
-- **A11.** Abre la ficha desde el pedido o la orden de producción. En el diálogo de impresión puedes guardarla como PDF. La ficha conserva la configuración aprobada.
-- **Catálogos.** Desde Inventario cambia entre telas, hilos y bordados. Busca por nombre y consulta el metraje de muestra de las telas.
+- **Clientes.** Alta, búsqueda por nombre o teléfono e historial de pedidos.
+- **Pedidos.** El configurador captura prenda, talla, cantidad, tela, piezas, alforzas y bordado. Con el precio acordado, el anticipo y la aprobación del cliente, Supabase genera el folio y guarda el pedido, el anticipo, la orden de producción y la ficha técnica en una sola transacción.
+- **Pagos.** Abonos parciales o liquidación del saldo. Supabase valida el saldo y no duplica un abono si se reintenta.
+- **Producción.** Lista o tablero de Pendiente a Entregado. La entrega se bloquea mientras quede saldo.
+- **Ficha técnica.** Conserva la especificación aprobada y se imprime o guarda como PDF desde el navegador.
+- **Inventario.** Telas, hilos y bordados. Administración da de alta registros y corrige el nombre y la existencia contada. La clave no cambia después del alta. Si otra cuenta cambió el registro, se muestran los datos vigentes en lugar de sobrescribirlos.
 
-Los datos se guardan en la sesión del navegador y se conservan al recargar la misma pestaña. Los roles son de demostración. Usa clientes y pagos ficticios.
+En pantallas estrechas la navegación pasa a una barra inferior. `public/manifest.webmanifest` permite instalar la web desde navegadores compatibles.
 
-## Aplicación móvil
+## Estructura
 
-La web adapta la navegación a una barra inferior en pantallas estrechas. El manifiesto `public/manifest.webmanifest` proporciona el nombre, los iconos y el modo de ventana independiente para la instalación desde navegadores compatibles. La aplicación web requiere conexión para cargar.
+```
+src/
+  main.tsx                 Punto de entrada
+  app/                     Rutas por rol, encabezado y navegación
+  auth/                    Inicio de sesión y membresías del taller
+  domain/                  Reglas sin dependencias: pedidos e inventario
+  features/
+    customers/             Directorio de clientes
+    dashboard/             Panel principal
+    inventory/             Catálogo e inventario editable
+    orders/                Configurador, pedidos, abonos y ficha técnica
+    production/            Tablero de producción
+  lib/                     Cliente de Supabase, carga de datos y formatos
+  ui/                      Iconos e ilustraciones
+  styles.css               Tailwind, paleta y componentes
+supabase/
+  migrations/              Esquema, permisos y funciones de negocio
+  seed.sql                 Datos para un Supabase local
+tests/
+  *.test.ts                Pruebas con `node --test`
+  sql/                     Pruebas de permisos por rol; terminan en `rollback`
+docs/                      Documentos del proyecto
+```
 
-## Código e integración
+Cada funcionalidad tiene una vista (`Customers.tsx`), una página que carga los datos (`CustomersPage.tsx`) y, si hace falta, sus consultas (`customerData.ts`).
 
-| Ubicación | Responsabilidad |
-| --- | --- |
-| `src/main.tsx` | Layout, navegación, roles de muestra y rutas |
-| `src/Dashboard.tsx` | Indicadores y órdenes recientes |
-| `src/Customers.tsx` | Directorio, alta e historial |
-| `src/Inventory.tsx` | Consulta y búsqueda de materiales y bordados |
-| `src/Configurator.tsx` | Formulario de prenda, plantillas, cotización y aprobación |
-| `src/Sales.tsx` | Pedidos, cuenta, abonos y ficha técnica |
-| `src/Production.tsx` | Lista, tablero, filtros y controles de avance |
-| `src/domain.ts` | Contratos del frontend, catálogo y órdenes de demostración, validadores |
-| `src/workshopStorage.ts` | Persistencia de la sesión de demostración |
-| `src/styles.css` | Tailwind, paleta, componentes y ajustes responsivos |
-| `tests/domain.test.ts` | Casos de configuración y producción |
+## Base de datos
 
-Quedan por integrar Supabase y el control de acceso, inventario y archivos DST, el cálculo textil con patronaje validado, y la política de stock. La cotización actual usa un precio editable por prenda. Cada pedido local registra un solo diseño con su cantidad. El backend deberá confirmar pedidos, folios, pagos y stock de forma transaccional para permitir el trabajo simultáneo.
+Las migraciones de `supabase/migrations/` se aplican en orden. Crean el taller `xokbil-studio`, el catálogo inicial (telas, hilos, bordados y la plantilla Clásica Tekit) y las reglas de acceso por rol. Las existencias empiezan en cero hasta capturar el conteo del taller.
+
+Para probar los permisos, ejecuta un archivo de `tests/sql/` en SQL Editor después de las migraciones. Cada prueba crea cuentas temporales y deshace todo al final.
+
+## Pendiente
+
+- Acordar con el taller en qué etapa se descuenta el material y si las correcciones de existencia se registran con motivo y autor.
+- Cargar y consultar archivos de bordado `.DST`.
+- Calcular el metraje con el patronaje validado. Hoy el configurador guarda un solo diseño por pedido.
 
 [Cronograma](https://app.notion.com/p/939fe7032df2425a85d822b387956294) · [Prototipo](https://www.figma.com/proto/GV7G3XNhdq0gYMi5aNc5Cl?node-id=9-828)

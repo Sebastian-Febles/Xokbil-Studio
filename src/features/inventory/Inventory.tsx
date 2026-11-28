@@ -1,0 +1,175 @@
+import { useState, type FormEvent } from 'react'
+import {
+  inventoryLimits, inventoryStock, parseInventoryFields,
+  type InventoryCatalog, type InventoryFields, type InventoryIssue, type InventoryItem, type InventoryKind,
+} from '../../domain/inventory'
+import { matchesSearch } from '../../lib/format'
+import { Icon, type IconName } from '../../ui/visuals'
+
+const categories = [
+  { key: 'fabrics', label: 'Telas', newLabel: 'Nueva tela', icon: 'layers' },
+  { key: 'threads', label: 'Hilos', newLabel: 'Nuevo hilo', icon: 'sew' },
+  { key: 'embroideries', label: 'Bordados', newLabel: 'Nuevo bordado', icon: 'stitch' },
+] as const satisfies ReadonlyArray<{ key: InventoryKind; label: string; newLabel: string; icon: IconName }>
+type Category = (typeof categories)[number]
+
+const meters = new Intl.NumberFormat('es-MX', { style: 'unit', unit: 'meter', maximumFractionDigits: 3 })
+const stockLabels: Partial<Record<InventoryKind, string>> = {
+  fabrics: 'Existencia contada en metros', threads: 'Carretes contados',
+}
+
+/** Resultado de guardar: el registro guardado o un mensaje. `current` trae el dato vigente si otra cuenta lo cambió. */
+export type InventoryResult = { item: InventoryItem } | { message: string; current?: InventoryItem }
+export type InventoryEditor = {
+  add: (kind: InventoryKind, fields: InventoryFields) => InventoryResult | Promise<InventoryResult>
+  update: (kind: InventoryKind, expected: InventoryItem, fields: Omit<InventoryFields, 'code'>) =>
+    InventoryResult | Promise<InventoryResult>
+}
+type Editing = { mode: 'new' } | { mode: 'edit'; item: InventoryItem }
+type Problem = InventoryIssue | { field: 'form'; message: string }
+
+function stockTag(kind: InventoryKind, item: InventoryItem) {
+  const stock = inventoryStock(kind, item)
+  if (stock === undefined) return null
+  const text = kind === 'fabrics' ? meters.format(stock) : `${stock} ${stock === 1 ? 'carrete' : 'carretes'}`
+  return <span className={stock === 0 ? 'tag tag-empty' : 'tag'}>{stock === 0 ? `Sin existencia · ${text}` : text}</span>
+}
+
+function focusLater(id: string) {
+  requestAnimationFrame(() => document.getElementById(id)?.focus())
+}
+
+export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; editor?: InventoryEditor }) {
+  const [category, setCategory] = useState<Category>(categories[0])
+  const [query, setQuery] = useState('')
+  const [editing, setEditing] = useState<Editing>()
+  const [problem, setProblem] = useState<Problem>()
+  const [notice, setNotice] = useState('')
+  const [saving, setSaving] = useState(false)
+  const kind = category.key
+  const items = catalog[kind]
+  const visible = items.filter(({ name, code }) => matchesSearch(name, query) || matchesSearch(code, query))
+  // Si otra cuenta cambió el registro, el formulario se vuelve a abrir con los datos vigentes.
+  const editingItem = editing?.mode === 'edit' ? items.find(({ id }) => id === editing.item.id) ?? editing.item : undefined
+
+  function close(focusId: string) {
+    setEditing(undefined)
+    setProblem(undefined)
+    focusLater(focusId)
+  }
+
+  function open(next: Editing) {
+    setEditing(next)
+    setProblem(undefined)
+    setNotice('')
+    focusLater(next.mode === 'new' ? 'inventory-code' : 'inventory-name')
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editor || !editing || saving) return
+    const data = new FormData(event.currentTarget)
+    const fields = parseInventoryFields(kind, {
+      code: editing.mode === 'new' ? String(data.get('code') ?? '') : undefined,
+      name: String(data.get('name') ?? ''), stock: String(data.get('stock') ?? ''),
+    })
+    if ('field' in fields) {
+      setProblem(fields)
+      focusLater(`inventory-${fields.field}`)
+      return
+    }
+    setSaving(true)
+    setProblem(undefined)
+    try {
+      const result = editing.mode === 'new'
+        ? await editor.add(kind, fields)
+        : await editor.update(kind, editingItem ?? editing.item, { name: fields.name, stock: fields.stock })
+      if ('message' in result) {
+        setProblem({ field: 'form', message: result.message })
+        if (result.current) setEditing({ mode: 'edit', item: result.current })
+        return
+      }
+      setNotice(`Se guardó ${result.item.name}.`)
+      if (!matchesSearch(result.item.name, query) && !matchesSearch(result.item.code, query)) setQuery('')
+      close(`inventory-edit-${result.item.id}`)
+    } catch {
+      setProblem({ field: 'form', message: 'No pudimos guardar el registro. Revisa la conexión e intenta de nuevo.' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const form = editor && editing && <form className="workflow-card inset" onSubmit={submit} noValidate
+    aria-labelledby="inventory-form-title" key={editingItem ? `${editingItem.id}:${editingItem.name}:${inventoryStock(kind, editingItem)}` : 'new'}>
+    <h3 id="inventory-form-title">{editingItem ? `Corregir ${editingItem.name}` : category.newLabel}</h3>
+    <div className="form-grid">
+      {editingItem
+        ? <div className="field"><span className="field-label">Clave</span><span>{editingItem.code}</span></div>
+        : <div className="field"><label htmlFor="inventory-code">Clave</label>
+          <input id="inventory-code" name="code" maxLength={inventoryLimits.code} required autoComplete="off"
+            aria-invalid={problem?.field === 'code' || undefined} aria-describedby="inventory-code-hint" />
+          <span className="hint" id="inventory-code-hint">Código del proveedor o del taller. No se puede cambiar después.</span>
+        </div>}
+      <div className="field"><label htmlFor="inventory-name">Nombre</label>
+        <input id="inventory-name" name="name" maxLength={inventoryLimits.name} required defaultValue={editingItem?.name}
+          aria-invalid={problem?.field === 'name' || undefined} />
+      </div>
+      {stockLabels[kind] && <div className="field"><label htmlFor="inventory-stock">{stockLabels[kind]}</label>
+        <input id="inventory-stock" name="stock" inputMode={kind === 'fabrics' ? 'decimal' : 'numeric'} required
+          defaultValue={editingItem ? String(inventoryStock(kind, editingItem) ?? 0) : '0'}
+          aria-invalid={problem?.field === 'stock' || undefined} />
+      </div>}
+    </div>
+    {problem && <p className="field-error" role="alert">{problem.message}</p>}
+    <div className="form-actions">
+      <button className="button button-secondary" type="button" disabled={saving}
+        onClick={() => close(editingItem ? `inventory-edit-${editingItem.id}` : 'inventory-new')}>Cancelar</button>
+      <button className="button" type="submit" disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</button>
+    </div>
+  </form>
+
+  return <>
+    <header className="page-heading"><h1 tabIndex={-1}>Inventario y catálogos</h1><p>{editor
+      ? 'Da de alta materiales y diseños, y corrige existencias con el conteo del taller.'
+      : 'Consulta los materiales y diseños del taller.'}</p></header>
+    <section className="card workflow-card inventory" aria-labelledby="catalog-title">
+      <div className="section-heading"><h2 id="catalog-title">Catálogo de materiales y diseños</h2>
+        {editor && <button id="inventory-new" type="button" className="button button-secondary" disabled={saving}
+          aria-expanded={editing?.mode === 'new'} onClick={() => editing?.mode === 'new' ? close('inventory-new') : open({ mode: 'new' })}>
+          <Icon name="plus" />{category.newLabel}
+        </button>}
+      </div>
+      <div className="preview-actions" role="group" aria-label="Categoría del catálogo">
+        {categories.map((item) => <button key={item.key} type="button" className="button button-secondary" disabled={saving}
+          aria-pressed={kind === item.key} onClick={() => {
+            setCategory(item); setQuery(''); setEditing(undefined); setProblem(undefined); setNotice('')
+          }}>
+          <Icon name={item.icon} />{item.label}
+        </button>)}
+      </div>
+      {editing?.mode === 'new' && form}
+      <div className="field inventory-search"><label htmlFor="catalog-search">Buscar por nombre o clave</label>
+        <input id="catalog-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      </div>
+      <p role="status" className="hint">{notice}</p>
+      {visible.length
+        ? <ul className="record-list">
+          {visible.map((item) => <li key={item.id}>
+            <div className="inventory-row">
+              <span className="icon-tile"><Icon name={category.icon} /></span>
+              <span className="inventory-name"><strong>{item.name}</strong><span className="inventory-code">Clave {item.code}</span></span>
+              {stockTag(kind, item)}
+              {editor && <button id={`inventory-edit-${item.id}`} type="button" className="button button-secondary inventory-edit"
+                disabled={saving} aria-expanded={editingItem?.id === item.id} aria-label={`Corregir ${item.name}`}
+                onClick={() => editingItem?.id === item.id ? close(`inventory-edit-${item.id}`) : open({ mode: 'edit', item })}>
+                Corregir
+              </button>}
+            </div>
+            {editingItem?.id === item.id && form}
+          </li>)}
+        </ul>
+        : <p className="hint">{items.length ? 'No se encontraron resultados.' : 'Todavía no hay registros en esta categoría.'}</p>}
+      {!editor && <p className="hint">Solo Administración puede dar de alta materiales o corregir existencias.</p>}
+    </section>
+  </>
+}
