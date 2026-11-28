@@ -115,8 +115,13 @@ export function Configurator({ customers, initialCustomer, onConfirm, catalog, p
   return <>
     <header className="page-heading"><h1 tabIndex={-1}>Configurador de prenda</h1><p>Captura la prenda y revisa el pedido con el cliente.</p></header>
     <ol className="stepper" aria-label="Pasos de configuración">
-      {steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined}>
-        <span className="step-number">{index + 1}</span><span>{label}</span>
+      {steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} data-done={index < step || undefined}>
+        {index < step && !saving
+          // Los pasos anteriores se pueden revisar; para avanzar se valida con Continuar.
+          ? <button type="button" className="step-link" onClick={() => selectStep(index)}>
+            <span className="step-number"><Icon name="check" /></span><span>{label}</span>
+          </button>
+          : <><span className="step-number">{index + 1}</span><span>{label}</span></>}
       </li>)}
     </ol>
     <div className="config-grid">
@@ -127,7 +132,8 @@ export function Configurator({ customers, initialCustomer, onConfirm, catalog, p
           {presets.length > 0 && <div className="templates" aria-label="Plantillas del taller">
             <span>Aplicar plantilla</span>
             {presets.map(([label, data]) => <button className="button button-secondary" type="button" key={label} onClick={() => {
-              setDraft({ ...data }); setIssue(undefined); setNotice(`Plantilla ${label} aplicada.`)
+              // La plantilla define la prenda; la talla sigue siendo la del cliente.
+              setDraft({ ...data, size: draft.size }); setIssue(undefined); setNotice(`Plantilla ${label} aplicada. Se conservó la talla ${draft.size}.`)
             }}>{label}</button>)}
           </div>}
           <div className="form-grid">

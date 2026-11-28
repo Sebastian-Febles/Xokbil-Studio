@@ -1,25 +1,56 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { Order } from '../../domain/orders'
 import { matchesSearch, money } from '../../lib/format'
+import { Icon, StageTag } from '../../ui/visuals'
+
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
+const day = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })
+
+const balanceFilters = [
+  { value: '', label: 'Todos' },
+  { value: 'pendiente', label: 'Con saldo' },
+  { value: 'pagado', label: 'Pagados' },
+] as const
 
 export function Sales({ orders }: { orders: Order[] }) {
   const [query, setQuery] = useState('')
-  const visible = orders.filter((order) => matchesSearch(`${order.id} ${order.customer}`, query))
+  const [params, setParams] = useSearchParams()
+  const balance = balanceFilters.find(({ value }) => value === params.get('saldo'))?.value ?? ''
+  const visible = orders.filter((order) => matchesSearch(`${order.id} ${order.customer}`, query) &&
+    (balance === 'pendiente' ? order.balance > 0 : balance === 'pagado' ? order.balance === 0 : true))
+  const pending = orders.reduce((total, order) => total + Math.round(order.balance * 100), 0)
+
   return <>
     <header className="page-heading"><h1 tabIndex={-1}>Pedidos y ventas</h1><p>Consulta anticipos, saldos y el estado de cada pedido.</p></header>
     <section className="card workflow-card" aria-labelledby="sales-title">
-      <div className="section-heading"><h2 id="sales-title">Pedidos registrados</h2><Link className="button" to="/pedidos/configurador">Nuevo pedido</Link></div>
-      <div className="field"><label htmlFor="sale-search">Buscar por folio o cliente</label>
-        <input id="sale-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <div className="section-heading">
+        <h2 id="sales-title">Pedidos registrados</h2>
+        <Link className="button" to="/pedidos/configurador"><Icon name="plus" />Nuevo pedido</Link>
       </div>
+      <div className="list-toolbar">
+        <div className="field"><label htmlFor="sale-search">Buscar por folio o cliente</label>
+          <input id="sale-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </div>
+        <div className="preview-actions" role="group" aria-label="Filtrar por saldo">
+          {balanceFilters.map((filter) => <button key={filter.value} type="button" className="button button-secondary"
+            aria-pressed={balance === filter.value} onClick={() => setParams(filter.value ? { saldo: filter.value } : {}, { replace: true })}>
+            {filter.label}
+          </button>)}
+        </div>
+      </div>
+      <p className="hint list-summary" role="status">
+        {visible.length} {visible.length === 1 ? 'pedido' : 'pedidos'}{pending > 0 && ` · ${money.format(pending / 100)} por cobrar en total`}
+      </p>
       {visible.length ? <ul className="record-list">{visible.map((order) => <li key={order.id}>
-        <Link className="record-link" to={`/pedidos/${order.id}`}>
-          <span><strong>{order.id}</strong> · {order.customer}</span>
-          <span className="tag">{order.balance ? `Saldo ${money.format(order.balance)}` : 'Pagado'}</span>
+        <Link className="order-row" to={`/pedidos/${order.id}`}>
+          <span className="order-row-main"><strong>{order.id}</strong><span>{order.customer}</span></span>
+          <span className="order-row-detail">{order.garment}{order.sale && ` · ${day.format(new Date(order.sale.approvedAt))}`}</span>
+          <span className="order-row-tags"><StageTag stage={order.stage} />
+            <span className={order.balance ? 'tag tag-empty' : 'tag'}>{order.balance ? `Saldo ${money.format(order.balance)}` : 'Pagado'}</span></span>
+          <Icon name="chevron" />
         </Link>
-      </li>)}</ul> : <p role="status">No se encontraron pedidos.</p>}
+      </li>)}</ul> : <p className="hint">No se encontraron pedidos con esos filtros.</p>}
     </section>
   </>
 }
@@ -56,14 +87,27 @@ export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string
   }
 
   return <>
-    <header className="page-heading"><h1 tabIndex={-1}>Pedido {order.id}</h1><p>{order.customer} · {order.stage}</p></header>
+    <Link className="back-link no-print" to="/pedidos"><Icon name="back" />Pedidos</Link>
+    <header className="page-heading heading-with-tag">
+      <div><h1 tabIndex={-1}>Pedido {order.id}</h1><p>{order.customer}</p></div>
+      <StageTag stage={order.stage} />
+    </header>
     <div className="detail-grid">
       <section className="card workflow-card" aria-labelledby="account-title">
         <h2 id="account-title">Cuenta del pedido</h2>
-        <dl className="specs">
-          {sale && <><dt>Total aprobado</dt><dd>{money.format(sale.totalCents / 100)}</dd><dt>Pagado</dt><dd>{money.format((paid ?? 0) / 100)}</dd></>}
-          <dt>Saldo pendiente</dt><dd>{money.format(order.balance)}</dd>
+        <dl className="account-summary">
+          {sale && <><div><dt>Total aprobado</dt><dd>{money.format(sale.totalCents / 100)}</dd></div>
+            <div><dt>Pagado</dt><dd>{money.format((paid ?? 0) / 100)}</dd></div></>}
+          <div data-pending={order.balance > 0 || undefined}><dt>Saldo pendiente</dt><dd>{money.format(order.balance)}</dd></div>
         </dl>
+        {sale && sale.totalCents > 0 && <div className="paid-progress">
+          <div className="paid-track" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, Math.round(((paid ?? 0) / sale.totalCents) * 100))}%` }} />
+          </div>
+          <p className="hint">{order.balance > 0
+            ? `${Math.round(((paid ?? 0) / sale.totalCents) * 100)} % pagado`
+            : order.stage === 'Entregado' ? 'Pedido liquidado y entregado.' : 'Pedido liquidado. Ya se puede entregar al llegar a Listo para entrega.'}</p>
+        </div>}
         {canPay && <form className="workflow-card inset" noValidate onSubmit={submit}>
           <div className="field"><label htmlFor="payment-amount">Importe del abono en MXN</label><input id="payment-amount" inputMode="decimal" value={amount} disabled={saving}
             aria-invalid={message?.error || undefined} aria-describedby={message?.error ? 'payment-error' : undefined}
@@ -83,8 +127,7 @@ export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string
       </section>
       <section className="card workflow-card" aria-labelledby="sale-config">
         <h2 id="sale-config">Prenda aprobada</h2><strong>{order.garment}</strong><p>{order.specs}</p>
-        {(order.sheet || (sale && pay)) && <Link className="button" to={`/fichas/${order.id}`}>Abrir ficha técnica</Link>}
-        <Link className="button button-secondary" to="/pedidos">Volver a pedidos</Link>
+        {(order.sheet || (sale && pay)) && <Link className="button" to={`/fichas/${order.id}`}><Icon name="orders" />Abrir ficha técnica</Link>}
       </section>
     </div>
   </>
@@ -98,6 +141,7 @@ export function TechnicalSheet({ order, backTo }: { order: Order; backTo: string
   const design = order.sheet?.design
   const thread = order.sheet?.thread
   return <article className="technical-sheet">
+    <Link className="back-link no-print" to={backTo}><Icon name="back" />{backTo.startsWith('/pedidos/') ? `Pedido ${order.id}` : 'Producción'}</Link>
     <header className="page-heading"><h1 tabIndex={-1}>Ficha técnica de producción</h1><p>Especificación aprobada para corte y bordado.</p></header>
     <div className="sheet-banner"><div><strong>{order.id} · {order.garment}</strong>
       <p>{order.customer && `${order.customer} · `}{date.format(new Date(approvedAt))}</p></div>
@@ -124,8 +168,7 @@ export function TechnicalSheet({ order, backTo }: { order: Order; backTo: string
       </section>
     </div>
     <div className="form-actions no-print">
-      <Link className="button button-secondary" to={backTo}>Volver al pedido o tablero</Link>
-      <button className="button" type="button" onClick={() => window.print()}>Imprimir o guardar PDF</button>
+      <button className="button" type="button" onClick={() => window.print()}><Icon name="print" />Imprimir o guardar PDF</button>
     </div>
   </article>
 }

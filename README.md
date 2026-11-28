@@ -26,6 +26,12 @@ Sin `.env.local` la aplicación muestra **Configuración incompleta**.
 
 Las rutas usan fragmentos (`#/pedidos`), así que cualquier servidor estático puede servir `dist/` sin reglas adicionales.
 
+## Publicación
+
+La aplicación se publica en Netlify. `netlify.toml` define la compilación, la versión de Node y los encabezados de seguridad. En Netlify, en **Site configuration → Environment variables**, se configuran `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` con los mismos valores de `.env.local`. La clave publicable queda dentro de la página compilada, por eso nunca debe usarse la clave secreta.
+
+Cada fusión en `main` publica una versión nueva, y cada pull request genera una URL de prueba.
+
 ## Cuentas y roles
 
 Crea las cuentas en Supabase en **Authentication → Users → Add user → Create new user**. Después asigna el rol con el UID de la cuenta en SQL Editor:

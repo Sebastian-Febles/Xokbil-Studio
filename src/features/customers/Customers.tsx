@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { matchesSearch } from '../../lib/format'
+import { matchesSearch, money } from '../../lib/format'
+import { Icon, StageTag } from '../../ui/visuals'
 import { sizes, type Customer, type Order } from '../../domain/orders'
 
 export function Customers({ customers, orders, add }: {
@@ -19,6 +20,7 @@ export function Customers({ customers, orders, add }: {
     matchesSearch(customer.name, query) || (phoneSearch && customer.phone.includes(digits)))
   const current = visible.find(({ id }) => id === selected) ?? visible[0]
   const history = current ? orders.filter(({ customerId }) => customerId === current.id) : []
+  const owed = history.reduce((total, order) => total + Math.round(order.balance * 100), 0)
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -56,7 +58,7 @@ export function Customers({ customers, orders, add }: {
       <section className="card workflow-card" aria-labelledby="client-list">
         <div className="section-heading"><h2 id="client-list">Directorio</h2>
           <button type="button" className="button button-secondary" aria-expanded={showForm} disabled={submitting} onClick={() => { setShowForm(!showForm); setError('') }}>
-            {showForm ? 'Cerrar registro' : 'Nuevo cliente'}
+            {showForm ? 'Cerrar registro' : <><Icon name="plus" />Nuevo cliente</>}
           </button>
         </div>
         {showForm && <form className="workflow-card inset" onSubmit={save}>
@@ -77,18 +79,26 @@ export function Customers({ customers, orders, add }: {
               <strong>{customer.name}</strong>{customer.phone && <span>{customer.phone}</span>}
             </button>
           </li>)}
-        </ul> : <p role="status">No se encontraron clientes.</p>}
+        </ul> : <p className="hint" role="status">No se encontraron clientes.</p>}
       </section>
       {current && <section className="card workflow-card" aria-labelledby="client-detail">
         <h2 id="client-detail">{current.name}</h2>
-        {current.usualSize && <p>Talla habitual {current.usualSize}</p>}
+        <dl className="client-facts">
+          <div><dt>Teléfono</dt><dd>{current.phone || 'Sin registrar'}</dd></div>
+          <div><dt>Talla habitual</dt><dd>{current.usualSize || 'Sin registrar'}</dd></div>
+          <div><dt>Pedidos</dt><dd>{history.length}</dd></div>
+          {owed > 0 && <div data-pending><dt>Saldo pendiente</dt><dd>{money.format(owed / 100)}</dd></div>}
+        </dl>
+        <Link className="button" to={`/pedidos/configurador?cliente=${encodeURIComponent(current.id)}`}><Icon name="plus" />Configurar pedido</Link>
         <h3>Historial de pedidos</h3>
         {history.length ? <ul className="record-list">
-          {history.map((order) => <li key={order.id}><Link className="record-link" to={`/pedidos/${order.id}`}>
-            <strong>{order.id}</strong><span>{order.stage}</span>
+          {history.map((order) => <li key={order.id}><Link className="order-row" to={`/pedidos/${order.id}`}>
+            <span className="order-row-main"><strong>{order.id}</strong><span>{order.garment}</span></span>
+            <span className="order-row-tags"><StageTag stage={order.stage} />
+              <span className={order.balance ? 'tag tag-empty' : 'tag'}>{order.balance ? `Saldo ${money.format(order.balance)}` : 'Pagado'}</span></span>
+            <Icon name="chevron" />
           </Link></li>)}
-        </ul> : <p>Este cliente aún no tiene pedidos.</p>}
-        <Link className="button" to={`/pedidos/configurador?cliente=${encodeURIComponent(current.id)}`}>Configurar pedido</Link>
+        </ul> : <p className="hint">Este cliente aún no tiene pedidos.</p>}
       </section>}
     </div>
   </>
