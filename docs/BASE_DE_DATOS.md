@@ -1,0 +1,234 @@
+# Base de datos de Xokbil Studio
+
+La base de datos es PostgreSQL en Supabase. Guarda los clientes, los pedidos, los pagos, la producción, las fichas técnicas y el inventario del taller. Los permisos se aplican en la base de datos, no solo en la página: aunque alguien llame a la API directamente, recibe lo mismo que su rol puede ver.
+
+El esquema se crea con las migraciones de [`supabase/migrations/`](../supabase/migrations/) y se prueba con los archivos de [`tests/sql/`](../tests/sql/).
+
+## Diagrama entidad-relación
+
+Todas las tablas llevan `workshop_id`. Las llaves primarias y foráneas incluyen el taller (`workshop_id`, `id`), así que un registro no puede apuntar a datos de otro taller.
+
+```mermaid
+erDiagram
+    workshops ||--o{ workshop_members : "tiene"
+    workshops ||--o{ customers : "atiende"
+    workshops ||--o{ fabrics : "inventario"
+    workshops ||--o{ threads : "inventario"
+    workshops ||--o{ embroidery_designs : "catálogo"
+    workshops ||--o{ garment_templates : "plantillas"
+    workshops ||--o{ orders : "registra"
+    customers ||--o{ orders : "solicita"
+    orders ||--o{ order_garments : "incluye"
+    orders ||--o{ payments : "recibe"
+    orders ||--|| production_orders : "genera"
+    orders ||--o{ technical_sheets : "documenta"
+    fabrics ||--o{ order_garments : "tela"
+    threads |o--o{ order_garments : "hilo"
+    embroidery_designs |o--o{ order_garments : "bordado"
+    fabrics |o--o{ garment_templates : "tela"
+    threads |o--o{ garment_templates : "hilo"
+    embroidery_designs |o--o{ garment_templates : "bordado"
+
+    workshops {
+        uuid id PK
+        text slug UK
+        text name
+        timestamptz created_at
+    }
+    workshop_members {
+        uuid workshop_id PK,FK
+        uuid user_id PK,FK "auth.users"
+        text role "admin | counter | production"
+    }
+    customers {
+        uuid workshop_id PK,FK
+        uuid id PK
+        text name
+        text phone "10 dígitos, único por taller"
+        text usual_size
+        timestamptz created_at
+    }
+    fabrics {
+        uuid workshop_id PK,FK
+        uuid id PK
+        text code UK
+        text name
+        numeric stock_meters
+        integer cost_per_meter_cents
+    }
+    threads {
+        uuid workshop_id PK,FK
+        uuid id PK
+        text code UK
+        text name
+        integer stock_spools
+    }
+    embroidery_designs {
+        uuid workshop_id PK,FK
+        uuid id PK
+        text code UK
+        text name
+        text reference_path
+        text dst_path
+    }
+    garment_templates {
+        uuid workshop_id PK,FK
+        uuid id PK
+        text code UK
+        text name
+        uuid fabric_id FK
+        uuid embroidery_design_id FK
+        uuid thread_id FK
+        jsonb configuration
+    }
+    orders {
+        uuid workshop_id PK,FK
+        uuid id PK
+        uuid customer_id FK
+        text folio UK "TK-AAAA-NNN"
+        text status "draft | confirmed | cancelled"
+        timestamptz created_at
+        timestamptz confirmed_at
+        date due_on
+    }
+    order_garments {
+        uuid workshop_id PK,FK
+        uuid id PK
+        uuid order_id FK
+        uuid fabric_id FK
+        text garment
+        text size
+        integer quantity
+        integer unit_price_cents
+        text collar
+        text sleeve
+        smallint pockets
+        smallint front_pleats
+        smallint back_pleats
+        numeric pleat_width_cm
+        numeric pleat_gap_cm
+        uuid embroidery_design_id FK
+        uuid thread_id FK
+        text embroidery_placement
+    }
+    payments {
+        uuid workshop_id PK,FK
+        uuid id PK
+        uuid order_id FK
+        uuid request_id UK
+        text kind "deposit | payment"
+        integer amount_cents
+        timestamptz paid_at
+    }
+    production_orders {
+        uuid workshop_id PK,FK
+        uuid id PK
+        uuid order_id FK,UK
+        text stage
+        timestamptz updated_at
+    }
+    technical_sheets {
+        uuid workshop_id PK,FK
+        uuid id PK
+        uuid order_id FK
+        integer revision
+        jsonb snapshot
+        timestamptz issued_at
+    }
+```
+
+## Diccionario de datos
+
+Los importes se guardan en **centavos** (`integer`) para evitar errores de redondeo. Las fechas usan `timestamptz`, y el folio toma el año con la zona horaria `America/Merida`.
+
+### Acceso
+
+| Tabla | Para qué sirve | Reglas |
+| --- | --- | --- |
+| `workshops` | Taller que usa el sistema. Hoy existe `xokbil-studio`. | `slug` único en minúsculas y guiones; nombre no vacío. |
+| `workshop_members` | Relaciona una cuenta de Supabase Auth con un taller y su rol. | Un rol por cuenta y taller: `admin`, `counter` (Mostrador) o `production` (Producción). |
+
+### Clientes
+
+| Tabla | Para qué sirve | Reglas |
+| --- | --- | --- |
+| `customers` | Directorio de clientes del taller. | Nombre obligatorio. Teléfono opcional de 10 dígitos y único por taller. |
+
+### Catálogo e inventario
+
+| Tabla | Para qué sirve | Reglas |
+| --- | --- | --- |
+| `fabrics` | Telas con existencia en metros y costo por metro. | Clave única por taller. Existencia entre 0 y 999,999,999.999 m. Costo ≥ 0. |
+| `threads` | Hilos con existencia en carretes. | Clave única por taller. Existencia entera ≥ 0. |
+| `embroidery_designs` | Diseños de bordado con referencia visual y archivo `.DST`. | Clave única por taller. Las rutas de archivo se reservan para Supabase Storage. |
+| `garment_templates` | Plantillas del configurador, como **Clásica Tekit**. | `configuration` debe ser un objeto JSON. Tela, hilo y bordado son opcionales. |
+
+### Pedidos, pagos y producción
+
+| Tabla | Para qué sirve | Reglas |
+| --- | --- | --- |
+| `orders` | Pedido del cliente con su folio. | Folio único por taller (`TK-2026-001`, `TK-2026-002`…). Estado `draft`, `confirmed` o `cancelled`. |
+| `order_garments` | Prenda aprobada: tipo, talla, cantidad, precio, cuello, manga, bolsas, alforzas y bordado. | Cantidad y precio mayores que cero. Ancho de alforza > 0 y separación ≥ 0, con hasta tres decimales. Ubicación del bordado: `front-left`, `front-right` o `back`. |
+| `payments` | Anticipo y abonos. | Importe > 0. Un solo anticipo por pedido. `request_id` único: si la página reintenta, no se duplica el abono. |
+| `production_orders` | Etapa del pedido en el taller. | Una orden por pedido. Etapas: `pending`, `cutting`, `embroidery`, `assembly`, `ready`, `delivered`. |
+| `technical_sheets` | Ficha técnica con la especificación aprobada. | `snapshot` conserva la prenda tal como se aprobó. Revisión única por pedido. |
+
+### Esquema privado
+
+`workshop_private` no se expone a la API. Contiene las funciones internas y `order_requests`, que guarda la solicitud original de cada pedido confirmado para reconocer un reintento sin duplicar el pedido.
+
+## Roles y permisos
+
+Cada tabla tiene **Row Level Security** activado. Las políticas usan `workshop_private.workshop_ids(roles)`, que devuelve los talleres donde la cuenta tiene alguno de esos roles.
+
+| Datos | Administración | Mostrador | Producción |
+| --- | --- | --- | --- |
+| Taller y su propia membresía | Consulta | Consulta | Consulta |
+| Clientes | Consulta y alta | Consulta y alta | Sin acceso |
+| Pedidos, prendas y pagos | Consulta | Consulta | Sin acceso |
+| Confirmar pedido y registrar abonos | Sí | Sí | No |
+| Órdenes de producción y fichas técnicas | Consulta | Consulta | Consulta |
+| Avanzar etapa de producción | Sí | No | Sí |
+| Telas, hilos y bordados | Consulta, alta y corrección | Consulta | Consulta |
+| Plantillas | Consulta | Consulta | Consulta |
+
+Además de las políticas, los permisos por columna limitan lo que se puede escribir desde la API:
+- En el inventario, el alta acepta clave, nombre y existencia. La corrección solo cambia el nombre y la existencia.
+- La clave, el costo por metro y las rutas de archivos no se editan desde la web.
+- Pedidos, pagos y producción no se escriben directamente: se modifican solo con las funciones de la siguiente sección.
+
+## Funciones de negocio
+
+La página llama a funciones públicas `security invoker`. Estas delegan en funciones de `workshop_private` con `security definer`, que validan el rol y escriben en una sola transacción.
+
+| Función pública | Quién la usa | Qué hace |
+| --- | --- | --- |
+| `confirm_workshop_order` | Administración y Mostrador | Valida cliente, prenda, catálogo, alforzas (máx. 16 cm por grupo) e importes. Genera el folio y guarda juntos el pedido, la prenda, el anticipo, la orden de producción y la ficha técnica. Si se reintenta con la misma solicitud, devuelve el mismo pedido. |
+| `record_workshop_payment` | Administración y Mostrador | Registra un abono. Rechaza importes que superen el saldo, pedidos ya liquidados o entregados y reintentos con otros datos. |
+| `advance_workshop_production` | Administración y Producción | Avanza una etapa. Si otra cuenta ya cambió la etapa, avisa en lugar de sobrescribir. Bloquea la entrega mientras quede saldo. |
+| `workshop_production_board` | Todos los roles | Devuelve el tablero con la última ficha de cada pedido y si ya se puede entregar. |
+
+Los errores de negocio llegan en español y la página los muestra tal cual, por ejemplo **Liquida el saldo antes de entregar.**
+
+## Migraciones
+
+| Archivo | Contenido |
+| --- | --- |
+| `20261128163937_workshop_schema.sql` | Tablas, llaves, restricciones e índices. |
+| `20261128165023_workshop_access.sql` | Roles, Row Level Security, permisos de lectura y alta del taller `xokbil-studio`. |
+| `20261128170338_workshop_orders.sql` | Confirmación de pedidos, consulta de producción y catálogo inicial (3 telas, 3 hilos, 2 bordados y la plantilla Clásica Tekit). |
+| `20261128173710_workshop_payments_delivery.sql` | Abonos, saldo, avance de producción y bloqueo de entrega. |
+| `20261128180427_workshop_inventory_admin.sql` | Alta y corrección del inventario por Administración. |
+
+## Pruebas de la base de datos
+
+Los archivos de `tests/sql/` se ejecutan en SQL Editor. Cada uno crea cuentas temporales con distintos roles, comprueba lo que pueden y no pueden hacer y termina con `rollback`, así que no deja datos.
+
+| Archivo | Qué comprueba |
+| --- | --- |
+| `supabase-a2.sql` | Esquema: importes del pedido, clientes de otro taller, pagos duplicados o negativos, una sola orden de producción por pedido, metraje numérico y RLS activado sin acceso anónimo. |
+| `supabase-a3.sql` | Acceso por rol: sin permisos para anónimos ni cuentas sin membresía, Mostrador limitado a su taller, Producción sin datos de ventas y sin escritura directa de pedidos o pagos. |
+| `supabase-a12.sql` | Inventario: alta y corrección solo por Administración, clave y costo sin cambios, consulta para Mostrador y Producción y aislamiento entre talleres. |
+| `supabase-pedidos.sql` | Flujo de pedido con las funciones de la web: confirmación con anticipo y reintento, folio consecutivo, rechazos de datos inválidos, abonos sin duplicar ni exceder el saldo, avance por etapas, entrega bloqueada con saldo, liquidación, entrega y permisos de cada rol. |
+
+Las cuatro pruebas pasaron el 30 de noviembre de 2026. El recorrido con las tres cuentas del equipo en la web se hizo el 28 de noviembre de 2026.

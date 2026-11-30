@@ -20,7 +20,7 @@ Sin `.env.local` la aplicación muestra **Configuración incompleta**.
 | Comando | Uso |
 | --- | --- |
 | `npm run dev` | Servidor de desarrollo |
-| `npm test` | Pruebas de reglas de pedidos e inventario |
+| `npm test` | Pruebas de reglas de pedidos, inventario e ilustración de la prenda |
 | `npm run build` | Revisión de tipos y compilación en `dist/` |
 | `npm run preview` | Sirve la compilación local |
 
@@ -52,7 +52,7 @@ where slug = 'xokbil-studio';
 ## Qué hace la aplicación
 
 - **Clientes.** Alta, búsqueda por nombre o teléfono e historial de pedidos.
-- **Pedidos.** El configurador captura prenda, talla, cantidad, tela, piezas, alforzas y bordado. Con el precio acordado, el anticipo y la aprobación del cliente, Supabase genera el folio y guarda el pedido, el anticipo, la orden de producción y la ficha técnica en una sola transacción.
+- **Pedidos.** El configurador captura prenda, talla, cantidad, tela, piezas, alforzas y bordado, y dibuja una vista de referencia que cambia con cada opción. Con el precio acordado, el anticipo y la aprobación del cliente, Supabase genera el folio y guarda el pedido, el anticipo, la orden de producción y la ficha técnica en una sola transacción.
 - **Pagos.** Abonos parciales o liquidación del saldo. Supabase valida el saldo y no duplica un abono si se reintenta.
 - **Producción.** Lista o tablero de Pendiente a Entregado. La entrega se bloquea mientras quede saldo.
 - **Ficha técnica.** Conserva la especificación aprobada y se imprime o guarda como PDF desde el navegador.
@@ -75,7 +75,7 @@ src/
     orders/                Configurador, pedidos, abonos y ficha técnica
     production/            Tablero de producción
   lib/                     Cliente de Supabase, carga de datos y formatos
-  ui/                      Iconos e ilustraciones
+  ui/                      Iconos e ilustración de la prenda (`garmentShape.ts` tiene sus reglas)
   styles.css               Tailwind, paleta y componentes
 supabase/
   migrations/              Esquema, permisos y funciones de negocio
@@ -94,10 +94,16 @@ Las migraciones de `supabase/migrations/` se aplican en orden. Crean el taller `
 
 Para probar los permisos, ejecuta un archivo de `tests/sql/` en SQL Editor después de las migraciones. Cada prueba crea cuentas temporales y deshace todo al final.
 
-## Pendiente
+[`docs/BASE_DE_DATOS.md`](docs/BASE_DE_DATOS.md) contiene el diagrama entidad-relación, el diccionario de datos, los permisos por rol y las funciones de negocio.
 
-- Acordar con el taller en qué etapa se descuenta el material y si las correcciones de existencia se registran con motivo y autor.
+## Estado y pendientes
+
+[`docs/ESTADO_DEL_PROYECTO.md`](docs/ESTADO_DEL_PROYECTO.md) resume el avance por actividad, las pruebas realizadas y los pendientes. Los principales:
+
+- Publicar en Netlify y probar los roles en la URL publicada.
+- Capturar el inventario real y acordar con el taller en qué etapa se descuenta el material y si las correcciones de existencia se registran con motivo y autor.
 - Cargar y consultar archivos de bordado `.DST`.
 - Calcular el metraje con el patronaje validado. Hoy el configurador guarda un solo diseño por pedido.
+- Probar la aplicación con el taller, con lector de pantalla y en un celular real.
 
 [Cronograma](https://app.notion.com/p/939fe7032df2425a85d822b387956294) · [Prototipo](https://www.figma.com/proto/GV7G3XNhdq0gYMi5aNc5Cl?node-id=9-828)
