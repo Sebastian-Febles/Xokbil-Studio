@@ -12,7 +12,7 @@ Xokbil Studio ya funciona con datos reales en Supabase. Administración, Mostrad
 
 Todos los permisos se aplican en la base de datos.
 
-Hoy la aplicación se ejecuta en local (`npm run dev`). La publicación en Netlify está preparada, pero falta que el dueño del repositorio cree el sitio.
+La aplicación está publicada en **https://xokbil-studio.netlify.app** y también se puede ejecutar en local con `npm run dev`.
 
 ## Avance por actividad
 
@@ -30,7 +30,7 @@ Hoy la aplicación se ejecuta en local (`npm run dev`). La publicación en Netli
 | A10 · Producción | ✅ Hecho | Lista y tablero de Pendiente a Entregado. Si otra cuenta cambió la etapa, avisa en lugar de sobrescribir. Entrega bloqueada con saldo. | — |
 | A11 · Ficha técnica | ✅ Hecho | Ficha de corte y bordado con la especificación aprobada. Se imprime o guarda como PDF desde el navegador. | Agregar metraje (A8), archivo `.DST` y código de hilo (A6). |
 | A12 · Pruebas | 🟡 Parcial | Pruebas automáticas, pruebas de permisos en Supabase y recorrido con las tres cuentas del equipo. | Pruebas de usabilidad con el taller, con lector de pantalla y en un celular real. |
-| Publicación | ⏳ Pendiente | `netlify.toml` con compilación, Node 22 y encabezados de seguridad. | El dueño del repositorio debe importar el repo en Netlify y configurar las dos variables de Supabase. Después, probar los tres roles en la URL publicada. |
+| Publicación | ✅ Hecho | Publicada en Netlify en https://xokbil-studio.netlify.app desde `main` del repositorio `almeida-crypto/Xokbil-Studio`. Cada cambio en `main` se publica solo y cada pull request genera una vista previa. | Probarla en distintos dispositivos, incluido un celular real (ver A12). |
 
 ## Verificación
 
@@ -44,6 +44,7 @@ Resultados del 30 de noviembre de 2026:
 | `tests/sql/supabase-a3.sql` | Correcto | Acceso por rol: anónimo, sin membresía, Mostrador limitado a su taller y Producción sin datos de ventas. |
 | `tests/sql/supabase-a12.sql` | Correcto | Inventario: alta y corrección solo por Administración, clave y costo protegidos. |
 | `tests/sql/supabase-pedidos.sql` | Correcto | Flujo completo con las funciones de la web: confirmación con anticipo y reintento, folio consecutivo, rechazos (anticipo mayor al total, alforzas de más de 16 cm, cliente de otro taller), abonos sin duplicar ni exceder el saldo, avance por etapas, entrega bloqueada con saldo, liquidación, entrega y aislamiento entre talleres. |
+| Versión publicada | Correcto | En https://xokbil-studio.netlify.app: acceso público sin cuenta de Netlify, encabezados de seguridad activos y solo la clave publicable de Supabase en la página. Recorrido con las tres cuentas: Administración ve todo; Mostrador ve panel, pedidos con abonos y clientes, y no entra a Producción ni a Inventario; Producción ve panel, tablero, fichas e inventario de solo consulta, y no entra a Pedidos ni a Clientes. |
 | Revisión en el navegador | Correcto | Panel, pedidos con filtro de saldo, detalle del pedido, ficha técnica, producción, inventario, clientes y configurador con la cuenta de Administración. Los importes coinciden entre pantallas. Por ejemplo, TK-2026-001: $1,000.00 total, $550.00 pagado, $450.00 de saldo. |
 
 Las pruebas SQL crean cuentas y talleres ficticios dentro de una transacción y terminan con `rollback`, así que no dejan datos en Supabase.
@@ -62,18 +63,18 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 25 nov 2026 | PR #1: flujo de pedidos y producción de la demo. PR #2: rediseño y experiencia móvil. |
 | 28 nov 2026 | PR #3: conexión a Supabase, cuentas por rol, inventario editable y retiro del modo de demostración. El código se reorganizó por funcionalidad (`src/features/`). |
 | 28 nov 2026 | PR #4: mejoras de diseño (filas de pedidos, filtro por saldo, resumen de cuenta, navegación entre pasos del configurador, vista de producción recordada) y configuración de Netlify. |
-| 30 nov 2026 | Ilustración paramétrica de la prenda en el configurador, documentación de la base de datos, prueba SQL del flujo de pedidos y este documento. |
+| 30 nov 2026 | PR #5: ilustración paramétrica de la prenda en el configurador, documentación de la base de datos, prueba SQL del flujo de pedidos y este documento. |
+| 30 nov 2026 | El repositorio pasa a `almeida-crypto/Xokbil-Studio` y la aplicación se publica en https://xokbil-studio.netlify.app. |
 
 ## Pendientes en orden propuesto
 
-1. **Publicar en Netlify.** Lo hace el dueño del repositorio. Los pasos están en el README, en la sección **Publicación**. Después hay que probar los tres roles en la URL publicada y en distintos dispositivos.
-2. **Capturar el inventario real** y acordar con el taller el descuento de material por etapa y el registro de correcciones.
-3. **Pruebas con usuarios del taller:** usabilidad (formativa y sumativa), lector de pantalla y celular real, siguiendo los protocolos del reporte de la Unidad 3.
-4. **Archivos de bordado:** imagen de referencia y `.DST` en Supabase Storage, visibles en la ficha.
-5. **Metraje y costo** a partir del patronaje validado.
-6. **Cuentas:** cambio de contraseña desde la web y protección contra contraseñas filtradas en la configuración de Authentication de Supabase.
-7. **Integración continua:** correr `npm test` y `npm run build` en cada pull request con GitHub Actions.
+1. **Capturar el inventario real** y acordar con el taller el descuento de material por etapa y el registro de correcciones.
+2. **Pruebas con usuarios del taller:** usabilidad (formativa y sumativa), lector de pantalla y celular real en la versión publicada, siguiendo los protocolos del reporte de la Unidad 3.
+3. **Archivos de bordado:** imagen de referencia y `.DST` en Supabase Storage, visibles en la ficha.
+4. **Metraje y costo** a partir del patronaje validado.
+5. **Cuentas:** cambio de contraseña desde la web y protección contra contraseñas filtradas en la configuración de Authentication de Supabase.
+6. **Integración continua:** correr `npm test` y `npm run build` en cada pull request con GitHub Actions.
 
 ## Datos de prueba que se conservan
 
-Los pedidos TK-2026-001 y TK-2026-002 y sus clientes son datos de prueba que se conservan a propósito para mostrar el recorrido. Antes de usar la aplicación con clientes reales, hay que decidir si se eliminan.
+Los pedidos TK-2026-001, TK-2026-002 y TK-2026-003 y sus clientes son datos de prueba que se conservan a propósito para mostrar el recorrido. Antes de usar la aplicación con clientes reales, hay que decidir si se eliminan.
