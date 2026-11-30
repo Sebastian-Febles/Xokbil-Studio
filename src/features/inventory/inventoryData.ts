@@ -3,17 +3,20 @@ import { sortInventory, type InventoryCatalog, type InventoryItem, type Inventor
 
 export const inventoryTables = { fabrics: 'fabrics', threads: 'threads', embroideries: 'embroidery_designs' } as const
 export const stockColumns = { fabrics: 'stock_meters', threads: 'stock_spools' } as const
-export type InventoryRow = { id: string; code: string; name: string; stock_meters?: number | string; stock_spools?: number }
+export type InventoryRow = {
+  id: string; code: string; name: string; stock_meters?: number | string; stock_spools?: number
+  reference_path?: string | null; dst_path?: string | null
+}
 
 export function inventoryColumns(kind: InventoryKind) {
-  return kind === 'embroideries' ? 'id,code,name' : `id,code,name,${stockColumns[kind]}`
+  return kind === 'embroideries' ? 'id,code,name,reference_path,dst_path' : `id,code,name,${stockColumns[kind]}`
 }
 
 export function toInventoryItem(kind: InventoryKind, row: InventoryRow): InventoryItem {
   const item = { id: row.id, code: row.code, name: row.name }
   if (kind === 'fabrics') return { ...item, meters: Number(row.stock_meters) }
   if (kind === 'threads') return { ...item, spools: Number(row.stock_spools) }
-  return item
+  return { ...item, referencePath: row.reference_path ?? undefined, dstPath: row.dst_path ?? undefined }
 }
 
 async function loadInventoryKind(client: SupabaseClient, workshop: string, kind: InventoryKind, signal: AbortSignal) {

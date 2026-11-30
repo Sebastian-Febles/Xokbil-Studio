@@ -133,7 +133,11 @@ export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string
   </>
 }
 
-export function TechnicalSheet({ order, backTo }: { order: Order; backTo: string }) {
+/** Imagen de referencia y descarga del .DST del bordado de la ficha. */
+export type SheetDesignFiles = { imageUrl?: string; download?: () => Promise<void> }
+
+export function TechnicalSheet({ order, backTo, designFiles }: { order: Order; backTo: string; designFiles?: SheetDesignFiles }) {
+  const [downloadFailed, setDownloadFailed] = useState(false)
   const specification = order.sheet ?? order.sale
   if (!specification) return null
   const { draft, approvedAt } = specification
@@ -164,7 +168,17 @@ export function TechnicalSheet({ order, backTo }: { order: Order; backTo: string
           <dt>Diseño</dt><dd>{design}</dd>
           <dt>Ubicación</dt><dd>{draft.placement}</dd>
           <dt>Hilo</dt><dd>{thread}</dd>
-        </dl><p className="hint">Archivo DST y código de hilo pendientes de incorporar.</p></> : <p>Prenda sin bordado.</p>}
+        </dl>
+        {(designFiles?.imageUrl || designFiles?.download) && <div className="sheet-design">
+          {designFiles.imageUrl && <img src={designFiles.imageUrl} alt={`Referencia del bordado ${design}`} />}
+          {designFiles.download && <button type="button" className="button button-secondary no-print" onClick={() => {
+            setDownloadFailed(false)
+            designFiles.download?.().catch(() => setDownloadFailed(true))
+          }}><Icon name="download" />Descargar archivo DST</button>}
+        </div>}
+        {downloadFailed && <p className="field-error" role="alert">No pudimos descargar el archivo DST. Intenta de nuevo.</p>}
+        <p className="hint">{designFiles?.download ? 'Código de hilo pendiente de incorporar.'
+          : 'Archivo DST pendiente de cargar en Inventario. Código de hilo pendiente de incorporar.'}</p></> : <p>Prenda sin bordado.</p>}
       </section>
     </div>
     <div className="form-actions no-print">

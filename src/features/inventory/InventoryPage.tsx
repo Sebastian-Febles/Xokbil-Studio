@@ -1,10 +1,12 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
 import {
   hasSameStock, inventoryStock, putInventoryItem,
   type InventoryFields, type InventoryItem, type InventoryKind,
 } from '../../domain/inventory'
+import type { EmbroideryFileKind } from '../../domain/embroideryFiles'
 import { Inventory, type InventoryResult } from './Inventory'
+import { downloadDst, signEmbroideryImages, uploadEmbroideryFile } from './embroideryStorage'
 import {
   findInventoryItem, inventoryColumns, inventoryTables, loadInventory, stockColumns, toInventoryItem, type InventoryRow,
 } from './inventoryData'
@@ -15,6 +17,19 @@ export function InventoryPage({ client, workshop, canEdit }: DataProps & { canEd
   const { data, setData, failed, retry } = useWorkshopData(client, workshop, loadInventory)
   // Reintentar la misma alta reutiliza el identificador y no duplica el registro.
   const pending = useRef<{ id: string; kind: InventoryKind; fingerprint: string } | null>(null)
+  const [images, setImages] = useState<Record<string, string>>({})
+  const imagePaths = (data?.embroideries ?? []).flatMap(({ referencePath }) => referencePath ? [referencePath] : [])
+  const missingImages = imagePaths.filter((path) => !images[path]).join('|')
+
+  // Firma las imágenes de referencia que todavía no tienen URL. Si falla, el catálogo se muestra con iconos.
+  useEffect(() => {
+    if (!missingImages) return
+    let active = true
+    signEmbroideryImages(client, missingImages.split('|'))
+      .then((signed) => { if (active) setImages((current) => ({ ...current, ...signed })) })
+      .catch(() => undefined)
+    return () => { active = false }
+  }, [client, missingImages])
 
   function store(kind: InventoryKind, item: InventoryItem) {
     setData((current) => current && { ...current, [kind]: putInventoryItem(current[kind], item) })
@@ -70,6 +85,23 @@ export function InventoryPage({ client, workshop, canEdit }: DataProps & { canEd
     return { message: 'Otra cuenta cambió este registro. Revisa los datos actuales y vuelve a guardar si hace falta.', current }
   }
 
-  return data ? <Inventory catalog={data} editor={canEdit ? { add, update } : undefined} />
+  async function upload(item: InventoryItem, kind: EmbroideryFileKind, file: File) {
+    const result = await uploadEmbroideryFile(client, workshop, item, kind, file)
+    if ('item' in result) {
+      store('embroideries', result.item)
+      // Una imagen nueva en la misma ruta necesita otra URL firmada para no mostrar la anterior en caché.
+      if (kind === 'reference' && result.item.referencePath) {
+        const signed = await signEmbroideryImages(client, [result.item.referencePath]).catch(() => ({}))
+        setImages((current) => ({ ...current, ...signed }))
+      }
+    }
+    return result
+  }
+
+  const files = {
+    images, download: (item: InventoryItem) => downloadDst(client, item), upload: canEdit ? upload : undefined,
+  }
+
+  return data ? <Inventory catalog={data} editor={canEdit ? { add, update } : undefined} files={files} />
     : <LoadingData title="Inventario y catálogos" failed={failed} retry={retry} />
 }

@@ -8,6 +8,7 @@ const paths = {
   people: 'M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2z',
   arrow: 'M4 12h15 M13 6l6 6-6 6',
   back: 'M20 12H5 M11 6l-6 6 6 6',
+  download: 'M12 4v11 M7 10l5 5 5-5 M5 20h14',
   print: 'M7 9V3h10v6 M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M7 14h10v7H7z',
   check: 'm5 12 4 4L19 6',
   sew: 'M5 19 18 6 M16 4l4 4 M11 13l-3-3 M7 17l-3-3',

@@ -113,7 +113,9 @@ export function Configurator({ customers, initialCustomer, onConfirm, catalog, p
   }
 
   const fabric = catalog.fabrics.find(({ id }) => id === draft.fabricId)?.name
-  const design = catalog.embroideries.find(({ id }) => id === draft.designId)?.name
+  const designEntry = catalog.embroideries.find(({ id }) => id === draft.designId)
+  const design = designEntry?.name
+  const designImage = designEntry?.imageUrl
   const thread = catalog.threads.find(({ id }) => id === draft.threadId)?.name
   const quote = quoteOrder(draft.quantity, price, deposit)
   const embroidery = !design ? undefined : draft.placement === 'Espalda' ? 'back' : draft.placement === 'Pecho derecho' ? 'right' : 'left'
@@ -168,6 +170,10 @@ export function Configurator({ customers, initialCustomer, onConfirm, catalog, p
           {draft.designId && <>
             {select('Ubicación', 'placement', placements)}
             {select('Hilo', 'threadId', catalog.threads)}
+            {designImage && <figure className="design-reference">
+              <img src={designImage} alt={`Referencia del bordado ${design}`} />
+              <figcaption>Referencia del diseño {design}. Muéstrala al cliente antes de aprobar.</figcaption>
+            </figure>}
           </>}
         </div>}
         {step === 3 && <>

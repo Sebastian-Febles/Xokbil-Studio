@@ -22,7 +22,7 @@ Sin `.env.local` la aplicación muestra **Configuración incompleta**.
 | Comando | Uso |
 | --- | --- |
 | `npm run dev` | Servidor de desarrollo |
-| `npm test` | Pruebas de reglas de pedidos, inventario e ilustración de la prenda |
+| `npm test` | Pruebas de reglas de pedidos, inventario, archivos de bordado e ilustración de la prenda |
 | `npm run build` | Revisión de tipos y compilación en `dist/` |
 | `npm run preview` | Sirve la compilación local |
 
@@ -59,6 +59,7 @@ where slug = 'xokbil-studio';
 - **Producción.** Lista o tablero de Pendiente a Entregado. La entrega se bloquea mientras quede saldo.
 - **Ficha técnica.** Conserva la especificación aprobada y se imprime o guarda como PDF desde el navegador.
 - **Inventario.** Telas, hilos y bordados. Administración da de alta registros y corrige el nombre y la existencia contada. La clave no cambia después del alta. Si otra cuenta cambió el registro, se muestran los datos vigentes en lugar de sobrescribirlos.
+- **Archivos de bordado.** Administración carga la imagen de referencia y el archivo Tajima `.DST` de cada diseño. La imagen aparece en el inventario, en el paso Bordado del configurador y en la ficha técnica, y todos los roles pueden descargar el `.DST`. Los archivos viven en un bucket privado de Supabase Storage.
 
 En pantallas estrechas la navegación pasa a una barra inferior. `public/manifest.webmanifest` permite instalar la web desde navegadores compatibles.
 
@@ -103,7 +104,7 @@ Para probar los permisos, ejecuta un archivo de `tests/sql/` en SQL Editor despu
 [`docs/ESTADO_DEL_PROYECTO.md`](docs/ESTADO_DEL_PROYECTO.md) resume el avance por actividad, las pruebas realizadas y los pendientes. Los principales:
 
 - Capturar el inventario real y acordar con el taller en qué etapa se descuenta el material y si las correcciones de existencia se registran con motivo y autor.
-- Cargar y consultar archivos de bordado `.DST`.
+- Cargar los archivos reales de bordado de cada diseño.
 - Calcular el metraje con el patronaje validado. Hoy el configurador guarda un solo diseño por pedido.
 - Probar la aplicación con el taller, con lector de pantalla y en un celular real usando la versión publicada.
 

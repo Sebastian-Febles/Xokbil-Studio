@@ -11,7 +11,8 @@ export const placements = ['Pecho izquierdo', 'Pecho derecho', 'Espalda'] as con
 type CatalogEntry = { id: string; name: string }
 export type OrderCatalog = {
   fabrics: readonly (CatalogEntry & { meters?: number })[]
-  embroideries: readonly CatalogEntry[]
+  /** `imageUrl` es la URL firmada de la imagen de referencia, si el bordado tiene una. */
+  embroideries: readonly (CatalogEntry & { imageUrl?: string })[]
   threads: readonly CatalogEntry[]
 }
 

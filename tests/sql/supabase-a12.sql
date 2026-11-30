@@ -65,9 +65,9 @@ begin
   if has_column_privilege(current_user, 'public.fabrics', 'code', 'update')
      or has_column_privilege(current_user, 'public.fabrics', 'cost_per_meter_cents', 'update')
      or has_column_privilege(current_user, 'public.fabrics', 'cost_per_meter_cents', 'insert')
-     or has_column_privilege(current_user, 'public.embroidery_designs', 'dst_path', 'update')
      or has_table_privilege(current_user, 'public.fabrics', 'delete') then
-    raise exception 'La API permite cambiar claves, costos, archivos o borrar materiales';
+    -- Las rutas de archivos de bordado se prueban en supabase-a6.sql.
+    raise exception 'La API permite cambiar claves, costos o borrar materiales';
   end if;
 end;
 $$;

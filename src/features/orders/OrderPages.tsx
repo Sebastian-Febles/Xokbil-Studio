@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
 import { parseCents, type Draft } from '../../domain/orders'
 import { loadCustomers } from '../customers/customerData'
+import { downloadDst, signEmbroideryImages } from '../inventory/embroideryStorage'
 import { loadInventory } from '../inventory/inventoryData'
 import { Configurator } from './Configurator'
 import { loadProduction, loadSales, orderConfirmation, saveOrderPayment, toDraft } from './orderData'
-import { SaleDetail, Sales, TechnicalSheet } from './Sales'
+import { SaleDetail, Sales, TechnicalSheet, type SheetDesignFiles } from './Sales'
 
 async function loadConfigurator(client: DataProps['client'], workshop: string, signal: AbortSignal) {
   const [customers, catalog, templates] = await Promise.all([
@@ -16,11 +17,15 @@ async function loadConfigurator(client: DataProps['client'], workshop: string, s
       .eq('workshop_id', workshop).order('name').abortSignal(signal),
   ])
   if (templates.error) throw templates.error
+  // Sin imagen firmada el configurador funciona igual; solo no muestra la referencia.
+  const images = await signEmbroideryImages(client, catalog.embroideries.flatMap(({ referencePath }) =>
+    referencePath ? [referencePath] : [])).catch((): Record<string, string> => ({}))
+  const embroideries = catalog.embroideries.map((item) => ({ ...item, imageUrl: item.referencePath && images[item.referencePath] }))
   const presets = templates.data.map((item) => [item.name, toDraft({
     ...item.configuration, fabricId: item.fabric_id ?? catalog.fabrics[0]?.id,
     designId: item.embroidery_design_id, threadId: item.thread_id ?? catalog.threads[0]?.id,
   })] as const)
-  return { customers, catalog, presets }
+  return { customers, catalog: { ...catalog, embroideries }, presets }
 }
 
 export function ConfiguratorPage({ client, workshop }: DataProps) {
@@ -73,6 +78,27 @@ function SavedOrder({ client, workshop, folio, sheet, canSell }: DataProps & {
     (sheet ? loadProduction : loadSales)(api, workshopId, signal, folio), [folio, sheet])
   const { data, setData, failed, retry } = useWorkshopData(client, workshop, loader)
   const request = useRef<{ id: string; cents: number } | null>(null)
+  const designId = sheet ? data?.[0]?.sheet?.draft.designId : undefined
+  const [designFiles, setDesignFiles] = useState<SheetDesignFiles>()
+
+  // La ficha muestra la imagen y el .DST vigentes del bordado aprobado. Si no se pueden consultar, la ficha se ve igual.
+  useEffect(() => {
+    if (!designId) return
+    let active = true
+    ;(async () => {
+      const { data: design, error } = await client.from('embroidery_designs').select('code,reference_path,dst_path')
+        .eq('workshop_id', workshop).eq('id', designId).maybeSingle()
+      if (error || !design || !active) return
+      const images = design.reference_path ? await signEmbroideryImages(client, [design.reference_path]) : {}
+      if (!active) return
+      const dstPath = design.dst_path ?? undefined
+      setDesignFiles({
+        imageUrl: design.reference_path ? images[design.reference_path] : undefined,
+        download: dstPath ? () => downloadDst(client, { code: design.code, dstPath }) : undefined,
+      })
+    })().catch(() => undefined)
+    return () => { active = false }
+  }, [client, workshop, designId])
 
   async function pay(amount: string) {
     const cents = parseCents(amount)
@@ -101,7 +127,7 @@ function SavedOrder({ client, workshop, folio, sheet, canSell }: DataProps & {
     <h1 tabIndex={-1}>{title}</h1><p>El folio solicitado no está disponible en este taller.</p>
     <Link className="button" to={canSell ? '/pedidos' : '/produccion'}>Volver a la lista</Link>
   </section>
-  return sheet ? <TechnicalSheet order={order} backTo={backTo} /> : <SaleDetail order={order} pay={pay} />
+  return sheet ? <TechnicalSheet order={order} backTo={backTo} designFiles={designFiles} /> : <SaleDetail order={order} pay={pay} />
 }
 
 export function OrderPage({ sheet = false, canSell, ...props }: DataProps & { sheet?: boolean; canSell: boolean }) {
