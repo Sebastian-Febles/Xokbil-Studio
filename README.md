@@ -2,6 +2,8 @@
 
 Aplicación web para talleres de confección de Tekit, Yucatán. Mostrador, Producción y Administración trabajan con el mismo folio desde que el cliente aprueba la prenda hasta que la recibe. Los datos y los permisos viven en Supabase.
 
+**Versión publicada:** https://xokbil-studio.netlify.app
+
 ## Requisitos
 
 - Node.js 22.12 o posterior.
@@ -28,7 +30,7 @@ Las rutas usan fragmentos (`#/pedidos`), así que cualquier servidor estático p
 
 ## Publicación
 
-La aplicación se publica en Netlify. `netlify.toml` define la compilación, la versión de Node y los encabezados de seguridad. En Netlify, en **Site configuration → Environment variables**, se configuran `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` con los mismos valores de `.env.local`. La clave publicable queda dentro de la página compilada, por eso nunca debe usarse la clave secreta.
+La aplicación está publicada en https://xokbil-studio.netlify.app desde la rama `main` de `almeida-crypto/Xokbil-Studio`. `netlify.toml` define la compilación, la versión de Node y los encabezados de seguridad. En Netlify, en **Site configuration → Environment variables**, se configuran `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` con los mismos valores de `.env.local`. La clave publicable queda dentro de la página compilada, por eso nunca debe usarse la clave secreta.
 
 Cada fusión en `main` publica una versión nueva, y cada pull request genera una URL de prueba.
 
@@ -100,10 +102,9 @@ Para probar los permisos, ejecuta un archivo de `tests/sql/` en SQL Editor despu
 
 [`docs/ESTADO_DEL_PROYECTO.md`](docs/ESTADO_DEL_PROYECTO.md) resume el avance por actividad, las pruebas realizadas y los pendientes. Los principales:
 
-- Publicar en Netlify y probar los roles en la URL publicada.
 - Capturar el inventario real y acordar con el taller en qué etapa se descuenta el material y si las correcciones de existencia se registran con motivo y autor.
 - Cargar y consultar archivos de bordado `.DST`.
 - Calcular el metraje con el patronaje validado. Hoy el configurador guarda un solo diseño por pedido.
-- Probar la aplicación con el taller, con lector de pantalla y en un celular real.
+- Probar la aplicación con el taller, con lector de pantalla y en un celular real usando la versión publicada.
 
 [Cronograma](https://app.notion.com/p/939fe7032df2425a85d822b387956294) · [Prototipo](https://www.figma.com/proto/GV7G3XNhdq0gYMi5aNc5Cl?node-id=9-828)
