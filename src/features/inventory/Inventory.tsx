@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import {
-  inventoryLimits, inventoryStock, parseInventoryFields,
-  type InventoryCatalog, type InventoryFields, type InventoryIssue, type InventoryItem, type InventoryKind,
+  inventoryLimits, inventoryStock, matchesInventoryStock, parseInventoryFields,
+  type InventoryCatalog, type InventoryFields, type InventoryIssue, type InventoryItem, type InventoryKind, type InventoryStockFilter,
 } from '../../domain/inventory'
 import { matchesSearch } from '../../lib/format'
 import { Icon, type IconName } from '../../ui/visuals'
@@ -42,13 +42,15 @@ function focusLater(id: string) {
 export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; editor?: InventoryEditor }) {
   const [category, setCategory] = useState<Category>(categories[0])
   const [query, setQuery] = useState('')
+  const [stockFilter, setStockFilter] = useState<InventoryStockFilter>('all')
   const [editing, setEditing] = useState<Editing>()
   const [problem, setProblem] = useState<Problem>()
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
   const kind = category.key
   const items = catalog[kind]
-  const visible = items.filter(({ name, code }) => matchesSearch(name, query) || matchesSearch(code, query))
+  const visible = items.filter((item) =>
+    matchesInventoryStock(kind, item, stockFilter) && (matchesSearch(item.name, query) || matchesSearch(item.code, query)))
   // Si otra cuenta cambió el registro, el formulario se vuelve a abrir con los datos vigentes.
   const editingItem = editing?.mode === 'edit' ? items.find(({ id }) => id === editing.item.id) ?? editing.item : undefined
 
@@ -91,6 +93,7 @@ export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; edit
       }
       setNotice(`Se guardó ${result.item.name}.`)
       if (!matchesSearch(result.item.name, query) && !matchesSearch(result.item.code, query)) setQuery('')
+      if (!matchesInventoryStock(kind, result.item, stockFilter)) setStockFilter('all')
       close(`inventory-edit-${result.item.id}`)
     } catch {
       setProblem({ field: 'form', message: 'No pudimos guardar el registro. Revisa la conexión e intenta de nuevo.' })
@@ -142,14 +145,25 @@ export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; edit
       <div className="preview-actions" role="group" aria-label="Categoría del catálogo">
         {categories.map((item) => <button key={item.key} type="button" className="button button-secondary" disabled={saving}
           aria-pressed={kind === item.key} onClick={() => {
-            setCategory(item); setQuery(''); setEditing(undefined); setProblem(undefined); setNotice('')
+            setCategory(item); setQuery(''); setStockFilter('all'); setEditing(undefined); setProblem(undefined); setNotice('')
           }}>
           <Icon name={item.icon} />{item.label}
         </button>)}
       </div>
       {editing?.mode === 'new' && form}
-      <div className="field inventory-search"><label htmlFor="catalog-search">Buscar por nombre o clave</label>
-        <input id="catalog-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <div className="list-toolbar">
+        <div className="field inventory-search"><label htmlFor="catalog-search">Buscar por nombre o clave</label>
+          <input id="catalog-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </div>
+        {stockLabels[kind] && <div className="field inventory-search">
+          <label htmlFor="inventory-stock-filter">Existencias</label>
+          <select id="inventory-stock-filter" value={stockFilter} disabled={saving}
+            onChange={(event) => setStockFilter(event.target.value as InventoryStockFilter)}>
+            <option value="all">Todas</option>
+            <option value="available">Con existencia</option>
+            <option value="empty">Sin existencia</option>
+          </select>
+        </div>}
       </div>
       <p role="status" className="hint">{notice}</p>
       {visible.length
@@ -168,7 +182,7 @@ export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; edit
             {editingItem?.id === item.id && form}
           </li>)}
         </ul>
-        : <p className="hint">{items.length ? 'No se encontraron resultados.' : 'Todavía no hay registros en esta categoría.'}</p>}
+        : <p className="hint">{items.length ? 'No hay registros que coincidan con la búsqueda y los filtros.' : 'Todavía no hay registros en esta categoría.'}</p>}
       {!editor && <p className="hint">Solo Administración puede dar de alta materiales o corregir existencias.</p>}
     </section>
   </>
