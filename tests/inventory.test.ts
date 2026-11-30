@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hasSameStock, parseInventoryFields, putInventoryItem, type InventoryItem } from '../src/domain/inventory.ts'
+import { hasSameStock, matchesInventoryStock, parseInventoryFields, putInventoryItem, type InventoryItem } from '../src/domain/inventory.ts'
 
 test('el alta de inventario valida clave, nombre y existencia según la categoría', () => {
   assert.deepEqual(parseInventoryFields('fabrics', { code: ' lino-01 ', name: ' Lino ', stock: '12,5' }),
@@ -20,6 +20,18 @@ test('el alta de inventario valida clave, nombre y existencia según la categor�
 
 test('la corrección no recibe clave porque no se puede cambiar', () => {
   assert.deepEqual(parseInventoryFields('threads', { name: 'Azul', stock: '3' }), { code: '', name: 'Azul', stock: 3 })
+})
+
+test('el filtro distingue existencias positivas, cero y materiales sin conteo', () => {
+  const fabric: InventoryItem = { id: 'f', code: 'f', name: 'Lino', meters: 0.25 }
+  const thread: InventoryItem = { id: 'h', code: 'h', name: 'Azul', spools: 0 }
+  const embroidery: InventoryItem = { id: 'e', code: 'e', name: 'Greca' }
+  assert.equal(matchesInventoryStock('fabrics', fabric, 'available'), true)
+  assert.equal(matchesInventoryStock('fabrics', fabric, 'empty'), false)
+  assert.equal(matchesInventoryStock('threads', thread, 'available'), false)
+  assert.equal(matchesInventoryStock('threads', thread, 'empty'), true)
+  assert.equal(matchesInventoryStock('embroideries', embroidery, 'empty'), false)
+  assert.equal(matchesInventoryStock('embroideries', embroidery, 'all'), true)
 })
 
 test('guardar un registro lo reemplaza y conserva el orden alfabético', () => {

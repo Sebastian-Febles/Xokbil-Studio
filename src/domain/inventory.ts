@@ -40,6 +40,14 @@ export function inventoryStock(kind: InventoryKind, item: InventoryItem) {
   return kind === 'fabrics' ? item.meters : kind === 'threads' ? item.spools : undefined
 }
 
+export type InventoryStockFilter = 'all' | 'available' | 'empty'
+
+export function matchesInventoryStock(kind: InventoryKind, item: InventoryItem, filter: InventoryStockFilter) {
+  if (filter === 'all') return true
+  const stock = inventoryStock(kind, item)
+  return stock !== undefined && (filter === 'available' ? stock > 0 : stock === 0)
+}
+
 export function sortInventory(items: InventoryItem[]) {
   return [...items].sort((a, b) => a.name.localeCompare(b.name, 'es-MX'))
 }
