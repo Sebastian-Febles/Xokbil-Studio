@@ -4,7 +4,9 @@ import {
   type Customer, type Draft, type OrderCatalog,
 } from '../../domain/orders'
 import { money } from '../../lib/format'
-import { Garment, Icon } from '../../ui/visuals'
+import { Garment } from '../../ui/Garment'
+import { drawingNumber as measure } from '../../ui/garmentShape'
+import { Icon } from '../../ui/visuals'
 
 const steps = ['Prenda y tela', 'Piezas y alforzas', 'Bordado', 'Resumen']
 const decimal = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 })
@@ -46,6 +48,10 @@ export function Configurator({ customers, initialCustomer, onConfirm, catalog, p
 
   function update(field: keyof Draft, value: string) {
     setDraft((current) => ({ ...current, [field]: value }))
+    // La vista de referencia muestra la cara de la prenda que se está editando.
+    if (field === 'frontPleats') setBack(false)
+    if (field === 'backPleats') setBack(true)
+    if (field === 'placement') setBack(value === 'Espalda')
     setIssue(undefined)
     setNotice('')
   }
@@ -217,10 +223,15 @@ export function Configurator({ customers, initialCustomer, onConfirm, catalog, p
           <button type="button" className="button button-secondary" aria-pressed={!back} onClick={() => setBack(false)}>Frente</button>
           <button type="button" className="button button-secondary" aria-pressed={back} onClick={() => setBack(true)}>Espalda</button>
         </div>
-        <Garment back={back} frontPleats={Number(draft.frontPleats) > 0}
-          backPleats={Number(draft.backPleats) > 0} embroidery={embroidery ?? false} />
-        <p>Guayabera ilustrativa. Las especificaciones exactas aparecen en el resumen.</p>
-        <span className="tag">Talla {draft.size}</span>
+        <Garment back={back} garment={draft.garment} collar={draft.collar} sleeve={draft.sleeve} pockets={draft.pockets}
+          frontPleats={measure(draft.frontPleats)} backPleats={measure(draft.backPleats)}
+          pleatWidth={measure(draft.pleatWidth)} pleatGap={measure(draft.pleatGap)}
+          fabric={fabric} thread={thread} design={design} placement={embroidery} />
+        <p>Ilustración de referencia. Las especificaciones exactas aparecen en el resumen.</p>
+        <div className="preview-tags">
+          <span className="tag">Talla {draft.size}</span>
+          {fabric && <span className="tag">{fabric}</span>}
+        </div>
       </aside>
     </div>
     <p className="sr-only" role="status">{notice}</p>

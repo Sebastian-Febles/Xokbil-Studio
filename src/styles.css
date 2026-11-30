@@ -75,6 +75,19 @@ main { max-width: 81rem; margin: auto; padding: clamp(1.1rem, 3vw, 2.4rem); }
 .hero .button { margin-top: 1.18rem; }
 .hero-break { display: none; }
 .garment { width: min(100%, 300px); height: auto; }
+.garment-face { transform-box: view-box; transform-origin: 50% 50%; animation: garment-turn .5s cubic-bezier(.2, .75, .25, 1); }
+.garment-fabric { transition: fill .35s ease, stroke .35s ease; }
+.garment-pop { transform-box: fill-box; transform-origin: center; animation: garment-pop .32s ease-out both; }
+.garment-sleeves { transform-box: view-box; transform-origin: 50% 18%; animation: garment-sleeves .38s cubic-bezier(.2, .75, .25, 1); }
+.garment-pleat { stroke-dasharray: 1; animation: garment-draw .55s ease-out both; }
+@keyframes garment-turn { from { transform: scaleX(.04); opacity: .35; } 65% { transform: scaleX(1.03); } to { transform: none; opacity: 1; } }
+@keyframes garment-pop { from { transform: scale(.82); opacity: 0; } }
+@keyframes garment-sleeves { from { transform: scaleY(.9); opacity: .55; } }
+@keyframes garment-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .garment-face, .garment-pop, .garment-sleeves, .garment-pleat { animation: none; }
+  .garment-fabric { transition: none; }
+}
 .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .8rem; margin: .95rem 0; }
 .metric { display: flex; align-items: center; gap: .72rem; }
 a.metric:hover { background: #fbfdfa; border-color: #88ab98; }
@@ -140,7 +153,7 @@ input[aria-invalid="true"] { border-color: var(--error); }
 .hint, .preview p { color: var(--muted); font-size: .89rem; margin-top: .8rem; }
 .preview-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .preview > svg { margin: .7rem auto 0; color: #aa8961; }
-.preview .tag { margin-top: .55rem; }
+.preview-tags { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
 .specs { display: grid; gap: .3rem; }
 .specs dt { font-weight: 700; }
 .specs dd { margin: 0 0 .52rem; color: var(--muted); }
@@ -224,7 +237,7 @@ input[aria-invalid="true"] { border-color: var(--error); }
 
 @media (max-width: 940px) {
   .config-grid { grid-template-columns: 1fr; }
-  .preview > svg { max-height: 190px; }
+  .preview > svg { max-height: 250px; }
 }
 
 @media (max-width: 830px) {

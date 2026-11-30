@@ -103,10 +103,10 @@ begin
     'garment_templates', 'orders', 'order_garments', 'payments', 'production_orders', 'technical_sheets'
   ]
   loop
+    -- Los permisos de las cuentas con sesión se prueban por rol en supabase-a3.sql.
     if not (select relrowsecurity from pg_class where oid = to_regclass('public.' || name))
-       or has_table_privilege('anon', 'public.' || name, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
-       or has_table_privilege('authenticated', 'public.' || name, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE') then
-      raise exception 'Acceso de cliente habilitado en public.% antes de A3', name;
+       or has_table_privilege('anon', 'public.' || name, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE') then
+      raise exception 'public.% no tiene RLS o el rol anónimo tiene acceso', name;
     end if;
   end loop;
 end
