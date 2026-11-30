@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { roleLabels, type WorkshopRole } from '../auth/WorkshopAccess'
 import { Icon, type IconName } from '../ui/visuals'
+import { WorkshopLogo } from '../ui/WorkshopLogo'
 
 type Section = { path: string; label: string; shortLabel: string; icon: IconName; roles: readonly WorkshopRole[] }
 
@@ -58,7 +59,7 @@ export function WorkshopShell({ role, workshopName, controls, children }: {
   return <div className="shell">
     <a className="skip-link" href="#contenido" onClick={(event) => { event.preventDefault(); main.current?.focus() }}>Saltar al contenido</a>
     <header className="app-header">
-      <Link to="/" className="brand"><span className="brand-mark"><Icon name="sew" /></span>
+      <Link to="/" className="brand" aria-label="Xokbil Studio, inicio"><WorkshopLogo decorative />
         <span className="brand-name">Xokbil Studio<span className="brand-status">{label}</span></span>
       </Link>
       <div className="topbar">
