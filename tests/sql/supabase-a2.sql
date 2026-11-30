@@ -100,7 +100,8 @@ declare
 begin
   foreach name in array array[
     'workshops', 'workshop_members', 'customers', 'fabrics', 'threads', 'embroidery_designs',
-    'garment_templates', 'orders', 'order_garments', 'payments', 'production_orders', 'technical_sheets'
+    'garment_templates', 'orders', 'order_garments', 'payments', 'production_orders', 'technical_sheets',
+    'inventory_adjustments'
   ]
   loop
     -- Los permisos de las cuentas con sesión se prueban por rol en supabase-a3.sql.

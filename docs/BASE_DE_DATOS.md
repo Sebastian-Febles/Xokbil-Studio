@@ -13,6 +13,9 @@ erDiagram
     workshops ||--o{ workshop_members : "tiene"
     workshops ||--o{ customers : "atiende"
     workshops ||--o{ fabrics : "inventario"
+    workshops ||--o{ inventory_adjustments : "registra"
+    fabrics ||--o{ inventory_adjustments : "correcciones"
+    threads ||--o{ inventory_adjustments : "correcciones"
     workshops ||--o{ threads : "inventario"
     workshops ||--o{ embroidery_designs : "catálogo"
     workshops ||--o{ garment_templates : "plantillas"
@@ -135,6 +138,19 @@ erDiagram
         jsonb snapshot
         timestamptz issued_at
     }
+    inventory_adjustments {
+        uuid workshop_id PK,FK
+        uuid id PK
+        text item_kind "fabrics | threads"
+        uuid item_id "tela o hilo"
+        numeric previous_stock
+        numeric new_stock
+        text reason
+        text note
+        uuid adjusted_by FK "auth.users"
+        text adjusted_by_email
+        timestamptz adjusted_at
+    }
 ```
 
 ## Diccionario de datos
@@ -160,6 +176,7 @@ Los importes se guardan en **centavos** (`integer`) para evitar errores de redon
 | --- | --- | --- |
 | `fabrics` | Telas con existencia en metros y costo por metro. | Clave única por taller. Existencia entre 0 y 999,999,999.999 m. Costo ≥ 0. |
 | `threads` | Hilos con existencia en carretes. | Clave única por taller. Existencia entera ≥ 0. |
+| `inventory_adjustments` | Registro de existencias de telas e hilos: el alta y cada corrección, con existencia anterior y nueva, motivo, detalle, autor (cuenta y correo) y fecha. | Motivos: Alta del registro, Conteo físico, Compra recibida, Uso en producción, Merma o daño u Otro. «Otro» exige detalle, de hasta 200 caracteres. Solo el alta deja vacía la existencia anterior. |
 | `embroidery_designs` | Diseños de bordado con referencia visual y archivo `.DST`. | Clave única por taller. Las rutas de archivo se reservan para Supabase Storage. |
 | `garment_templates` | Plantillas del configurador, como **Clásica Tekit**. | `configuration` debe ser un objeto JSON. Tela, hilo y bordado son opcionales. |
 
@@ -191,10 +208,12 @@ Cada tabla tiene **Row Level Security** activado. Las políticas usan `workshop_
 | Avanzar etapa de producción | Sí | No | Sí |
 | Telas, hilos y bordados | Consulta, alta y corrección | Consulta | Consulta |
 | Imagen y `.DST` de los bordados | Consulta, carga y reemplazo | Consulta y descarga | Consulta y descarga |
+| Registro de correcciones de inventario | Consulta | Sin acceso | Sin acceso |
 | Plantillas | Consulta | Consulta | Consulta |
 
 Además de las políticas, los permisos por columna limitan lo que se puede escribir desde la API:
-- En el inventario, el alta acepta clave, nombre y existencia. La corrección solo cambia el nombre y la existencia.
+- En el inventario, el alta acepta clave, nombre y existencia. El nombre y la existencia de telas e hilos solo cambian con `correct_workshop_stock`, que deja la corrección en el registro. Los bordados cambian su nombre directamente.
+- Nadie escribe `inventory_adjustments` desde la API: las filas las agregan el alta (por trigger) y `correct_workshop_stock`.
 - La clave y el costo por metro no se editan desde la web.
 - Las rutas de los archivos de bordado solo pueden apuntar al mismo bordado y taller del registro (`<taller>/<bordado>/reference.png|jpg|webp` o `<taller>/<bordado>/design.dst`).
 - Pedidos, pagos y producción no se escriben directamente: se modifican solo con las funciones de la siguiente sección.
@@ -221,6 +240,7 @@ La página llama a funciones públicas `security invoker`. Estas delegan en func
 | `record_workshop_payment` | Administración y Mostrador | Registra un abono. Rechaza importes que superen el saldo, pedidos ya liquidados o entregados y reintentos con otros datos. |
 | `advance_workshop_production` | Administración y Producción | Avanza una etapa. Si otra cuenta ya cambió la etapa, avisa en lugar de sobrescribir. Bloquea la entrega mientras quede saldo. |
 | `workshop_production_board` | Todos los roles | Devuelve el tablero con la última ficha de cada pedido y si ya se puede entregar. |
+| `correct_workshop_stock` | Administración | Corrige el nombre y la existencia de una tela o un hilo. Si otra cuenta ya cambió el registro, avisa en lugar de sobrescribir. Exige motivo cuando cambia la existencia y anota la corrección con autor y fecha en la misma transacción. Un reintento no la anota dos veces. |
 
 Los errores de negocio llegan en español y la página los muestra tal cual, por ejemplo **Liquida el saldo antes de entregar.**
 
@@ -234,6 +254,7 @@ Los errores de negocio llegan en español y la página los muestra tal cual, por
 | `20261128173710_workshop_payments_delivery.sql` | Abonos, saldo, avance de producción y bloqueo de entrega. |
 | `20261128180427_workshop_inventory_admin.sql` | Alta y corrección del inventario por Administración. |
 | `20261130212239_workshop_embroidery_files.sql` | Bucket `embroidery`, sus políticas, rutas de archivos de bordado y bordado aprobado en la ficha técnica. |
+| `20261130220311_workshop_inventory_log.sql` | Registro de correcciones de inventario, función `correct_workshop_stock` y fin de la edición directa de existencias. |
 
 ## Pruebas de la base de datos
 
@@ -243,7 +264,7 @@ Los archivos de `tests/sql/` se ejecutan en SQL Editor. Cada uno crea cuentas te
 | --- | --- |
 | `supabase-a2.sql` | Esquema: importes del pedido, clientes de otro taller, pagos duplicados o negativos, una sola orden de producción por pedido, metraje numérico y RLS activado sin acceso anónimo. |
 | `supabase-a3.sql` | Acceso por rol: sin permisos para anónimos ni cuentas sin membresía, Mostrador limitado a su taller, Producción sin datos de ventas y sin escritura directa de pedidos o pagos. |
-| `supabase-a12.sql` | Inventario: alta y corrección solo por Administración, clave y costo sin cambios, consulta para Mostrador y Producción y aislamiento entre talleres. |
+| `supabase-a12.sql` | Inventario: alta y corrección solo por Administración, con motivo y una sola anotación por corrección. Revisa además: existencia anterior protegida, cambio de nombre sin anotación, sin edición directa de existencias ni del registro, clave y costo sin cambios, registro visible solo para Administración y aislamiento entre talleres. |
 | `supabase-a6.sql` | Archivos de bordado: carga solo por Administración con nombres permitidos, consulta para Mostrador y Producción, aislamiento entre talleres, rutas del mismo bordado y bordado aprobado en la ficha. |
 | `supabase-pedidos.sql` | Flujo de pedido con las funciones de la web: confirmación con anticipo y reintento, folio consecutivo, rechazos de datos inválidos, abonos sin duplicar ni exceder el saldo, avance por etapas, entrega bloqueada con saldo, liquidación, entrega y permisos de cada rol. |
 

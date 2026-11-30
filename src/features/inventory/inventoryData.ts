@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { sortInventory, type InventoryCatalog, type InventoryItem, type InventoryKind } from '../../domain/inventory'
+import {
+  sortInventory, type AdjustmentReason, type InventoryAdjustment, type InventoryCatalog, type InventoryItem, type InventoryKind,
+} from '../../domain/inventory'
 
 export const inventoryTables = { fabrics: 'fabrics', threads: 'threads', embroideries: 'embroidery_designs' } as const
 export const stockColumns = { fabrics: 'stock_meters', threads: 'stock_spools' } as const
@@ -30,6 +32,40 @@ export async function loadInventory(client: SupabaseClient, workshop: string, si
   const [fabrics, threads, embroideries] = await Promise.all((['fabrics', 'threads', 'embroideries'] as const)
     .map((kind) => loadInventoryKind(client, workshop, kind, signal)))
   return { fabrics, threads, embroideries }
+}
+
+export type StockKind = Exclude<InventoryKind, 'embroideries'>
+export type StockCorrection = { name: string; stock: number; reason?: AdjustmentReason; note?: string }
+
+/** Corrige nombre y existencia con `correct_workshop_stock`, que anota el cambio en el registro con motivo y autor. */
+export async function correctStock(client: SupabaseClient, workshop: string, kind: StockKind, expected: InventoryItem,
+  fields: StockCorrection): Promise<InventoryItem> {
+  const { data, error } = await client.rpc('correct_workshop_stock', {
+    p_workshop: workshop, p_kind: kind, p_item: expected.id, p_expected_name: expected.name,
+    p_expected_stock: (kind === 'fabrics' ? expected.meters : expected.spools) ?? 0,
+    p_name: fields.name, p_stock: fields.stock, p_reason: fields.reason ?? null, p_note: fields.note ?? null,
+  })
+  if (error) throw error
+  const row = data as { id: string; code: string; name: string; stock: number | string }
+  return toInventoryItem(kind, { id: row.id, code: row.code, name: row.name, [stockColumns[kind]]: row.stock } as InventoryRow)
+}
+
+type AdjustmentRow = {
+  id: string; previous_stock: number | string | null; new_stock: number | string; reason: string
+  note: string | null; adjusted_by_email: string | null; adjusted_at: string
+}
+
+/** Últimas correcciones de un registro. Solo Administración puede consultarlas. */
+export async function loadAdjustments(client: SupabaseClient, workshop: string, itemId: string, limit = 10):
+  Promise<InventoryAdjustment[]> {
+  const { data, error } = await client.from('inventory_adjustments')
+    .select('id,previous_stock,new_stock,reason,note,adjusted_by_email,adjusted_at')
+    .eq('workshop_id', workshop).eq('item_id', itemId).order('adjusted_at', { ascending: false }).limit(limit)
+  if (error) throw error
+  return (data as AdjustmentRow[]).map((row) => ({
+    id: row.id, previous: row.previous_stock === null ? undefined : Number(row.previous_stock), next: Number(row.new_stock),
+    reason: row.reason, note: row.note ?? undefined, author: row.adjusted_by_email ?? undefined, at: row.adjusted_at,
+  }))
 }
 
 export async function findInventoryItem(client: SupabaseClient, workshop: string, kind: InventoryKind, id: string) {

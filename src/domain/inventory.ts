@@ -9,7 +9,7 @@ export type InventoryItem = {
 }
 export type InventoryCatalog = Record<InventoryKind, InventoryItem[]>
 export type InventoryFields = { code: string; name: string; stock?: number }
-export type InventoryIssue = { field: 'code' | 'name' | 'stock'; message: string }
+export type InventoryIssue = { field: 'code' | 'name' | 'stock' | 'reason' | 'note'; message: string }
 
 export const inventoryLimits = { code: 40, name: 100, meters: 999_999_999.999, spools: 999_999 } as const
 
@@ -64,4 +64,28 @@ export function putInventoryItem(items: InventoryItem[], item: InventoryItem) {
 export function hasSameStock(kind: InventoryKind, item: InventoryItem, fields: Omit<InventoryFields, 'code'>) {
   return item.name === fields.name &&
     inventoryStock(kind, item) === (kind === 'embroideries' ? undefined : fields.stock ?? 0)
+}
+
+/** Motivos de corrección de existencia. Coinciden con los que acepta `correct_workshop_stock` en Supabase. */
+export const adjustmentReasons = ['Conteo físico', 'Compra recibida', 'Uso en producción', 'Merma o daño', 'Otro'] as const
+export type AdjustmentReason = (typeof adjustmentReasons)[number]
+export const adjustmentNoteLimit = 200
+
+/** Corrección anotada en el registro de inventario. `previous` falta en el alta del registro. */
+export type InventoryAdjustment = {
+  id: string; previous?: number; next: number; reason: string; note?: string; author?: string; at: string
+}
+
+/** El motivo solo se exige si cambia la existencia; "Otro" pide detalle. */
+export function parseAdjustment(input: { reason: string; note: string }, stockChanged: boolean):
+  { reason?: AdjustmentReason; note?: string } | InventoryIssue {
+  const note = input.note.trim()
+  if (note.length > adjustmentNoteLimit) {
+    return { field: 'note', message: `El detalle admite hasta ${adjustmentNoteLimit} caracteres.` }
+  }
+  if (!stockChanged) return {}
+  const reason = adjustmentReasons.find((option) => option === input.reason)
+  if (!reason) return { field: 'reason', message: 'Elige el motivo de la corrección.' }
+  if (reason === 'Otro' && !note) return { field: 'note', message: 'Explica el motivo en el detalle.' }
+  return { reason, note: note || undefined }
 }
