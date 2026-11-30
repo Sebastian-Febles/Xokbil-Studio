@@ -29,7 +29,7 @@ La aplicación está publicada en **https://xokbil-studio.netlify.app** y tambi�
 | A9 · Pedidos y cuentas por cobrar | ✅ Hecho | Folio `TK-AAAA-NNN`, anticipo, abonos parciales, liquidación, filtro de pedidos con saldo y total por cobrar. Un reintento no duplica pedidos ni abonos. | — |
 | A10 · Producción | ✅ Hecho | Lista y tablero de Pendiente a Entregado. Si otra cuenta cambió la etapa, avisa en lugar de sobrescribir. Entrega bloqueada con saldo. | — |
 | A11 · Ficha técnica | ✅ Hecho | Ficha de corte y bordado con la especificación aprobada, imagen de referencia del bordado y descarga del `.DST`. Se imprime o guarda como PDF desde el navegador. | Agregar metraje (A8) y código de hilo. |
-| A12 · Pruebas | 🟡 Parcial | Pruebas automáticas, pruebas de permisos en Supabase y recorrido con las tres cuentas del equipo. | Pruebas de usabilidad con el taller, con lector de pantalla y en un celular real. |
+| A12 · Pruebas | 🟡 Parcial | Pruebas automáticas que GitHub Actions corre en cada pull request, pruebas de permisos en Supabase y recorrido con las tres cuentas del equipo. | Pruebas de usabilidad con el taller, con lector de pantalla y en un celular real. |
 | Publicación | ✅ Hecho | Publicada en Netlify en https://xokbil-studio.netlify.app desde `main` del repositorio `almeida-crypto/Xokbil-Studio`. Cada cambio en `main` se publica solo y cada pull request genera una vista previa. | Probarla en distintos dispositivos, incluido un celular real (ver A12). |
 
 ## Verificación
@@ -66,7 +66,8 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 28 nov 2026 | PR #4: mejoras de diseño (filas de pedidos, filtro por saldo, resumen de cuenta, navegación entre pasos del configurador, vista de producción recordada) y configuración de Netlify. |
 | 30 nov 2026 | PR #5: ilustración paramétrica de la prenda en el configurador, documentación de la base de datos, prueba SQL del flujo de pedidos y este documento. |
 | 30 nov 2026 | El repositorio pasa a `almeida-crypto/Xokbil-Studio` y la aplicación se publica en https://xokbil-studio.netlify.app. PR #7: filtro de existencias en el inventario. |
-| 30 nov 2026 | Archivos de bordado (A6): imagen de referencia y `.DST` en Supabase Storage, visibles en inventario, configurador y ficha técnica. |
+| 30 nov 2026 | PR #8: archivos de bordado (A6), imagen de referencia y `.DST` en Supabase Storage, visibles en inventario, configurador y ficha técnica. |
+| 30 nov 2026 | Revisión automática con GitHub Actions: pruebas y compilación en cada pull request. |
 
 ## Pendientes en orden propuesto
 
@@ -75,7 +76,7 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 3. **Cargar los archivos reales de bordado** (imagen y `.DST`) de cada diseño desde Inventario.
 4. **Metraje y costo** a partir del patronaje validado.
 5. **Cuentas:** cambio de contraseña desde la web y protección contra contraseñas filtradas en la configuración de Authentication de Supabase.
-6. **Integración continua:** correr `npm test` y `npm run build` en cada pull request con GitHub Actions.
+6. **Proteger `main`:** en GitHub, exigir que la revisión automática pase antes de fusionar un pull request.
 
 ## Datos de prueba que se conservan
 
