@@ -1,0 +1,33 @@
+# Revisión automática: corre las pruebas y la compilación en cada pull request y en cada cambio de main.
+# Usa Node 22, la misma versión que Netlify (netlify.toml). No necesita las variables de Supabase:
+# las pruebas no se conectan a la base de datos y la compilación no incluye claves.
+name: Revisión
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: revision-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas-y-compilacion:
+    name: Pruebas y compilación
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Pruebas
+        run: npm test
+      - name: Revisión de tipos y compilación
+        run: npm run build

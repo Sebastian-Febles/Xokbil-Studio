@@ -34,6 +34,10 @@ La aplicación está publicada en https://xokbil-studio.netlify.app desde la ram
 
 Cada fusión en `main` publica una versión nueva, y cada pull request genera una URL de prueba.
 
+## Revisión automática
+
+`.github/workflows/revision.yml` corre `npm test` y `npm run build` con Node 22 en cada pull request y en cada cambio de `main`. El resultado aparece en el pull request como **Revisión / Pruebas y compilación**. Si falla, revisa el detalle en la pestaña **Checks** antes de fusionar.
+
 ## Cuentas y roles
 
 Crea las cuentas en Supabase en **Authentication → Users → Add user → Create new user**. Después asigna el rol con el UID de la cuenta en SQL Editor:
