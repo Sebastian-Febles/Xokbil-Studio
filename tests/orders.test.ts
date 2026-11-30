@@ -3,7 +3,7 @@ import test from 'node:test'
 import {
   blankDraft, groupWidth, parseCents, quoteOrder, stageCounts, validateStep, type Draft, type Order, type OrderCatalog,
 } from '../src/domain/orders.ts'
-import { orderConfirmation, toDraft } from '../src/features/orders/orderData.ts'
+import { orderConfirmation, threadLabel, toDraft } from '../src/features/orders/orderData.ts'
 
 const catalog: OrderCatalog = {
   fabrics: [{ id: 'fabric-1', name: 'Lino flamé', meters: 12 }],
@@ -88,4 +88,12 @@ test('la ficha guardada se convierte de nuevo en la prenda aprobada', () => {
   assert.equal(draft.pockets, 'Cuatro bolsas')
   assert.equal(draft.placement, 'Pecho derecho')
   assert.equal(draft.pleatWidth, '0.4')
+})
+
+test('la ficha muestra el hilo con su clave del catálogo cuando se conoce', () => {
+  assert.equal(threadLabel('Azul', '1042'), 'Azul · clave 1042')
+  assert.equal(threadLabel('Azul', undefined), 'Azul')
+  assert.equal(threadLabel('Azul', '  '), 'Azul')
+  assert.equal(threadLabel(undefined, '1042'), 'Clave 1042')
+  assert.equal(threadLabel(undefined, undefined), '')
 })

@@ -28,7 +28,7 @@ La aplicación está publicada en **https://xokbil-studio.netlify.app** y tambi�
 | A8 · Consumo y costos | ⏳ Pendiente | La tabla de telas ya tiene costo por metro. | Calcular el metraje con el patronaje validado por el taller y el costo del pedido. |
 | A9 · Pedidos y cuentas por cobrar | ✅ Hecho | Folio `TK-AAAA-NNN`, anticipo, abonos parciales, liquidación, filtro de pedidos con saldo y total por cobrar. Un reintento no duplica pedidos ni abonos. | — |
 | A10 · Producción | ✅ Hecho | Lista y tablero de Pendiente a Entregado. Si otra cuenta cambió la etapa, avisa en lugar de sobrescribir. Entrega bloqueada con saldo. | — |
-| A11 · Ficha técnica | ✅ Hecho | Ficha de corte y bordado con la especificación aprobada, imagen de referencia del bordado y descarga del `.DST`. Se imprime o guarda como PDF desde el navegador. | Agregar metraje (A8) y código de hilo. |
+| A11 · Ficha técnica | ✅ Hecho | Ficha de corte y bordado con la especificación aprobada, imagen de referencia del bordado, descarga del `.DST` y clave del hilo en el catálogo. Se imprime o guarda como PDF desde el navegador. | Agregar metraje (A8). Las claves de los hilos iniciales (`blue`, `ivory`, `green`) son provisionales: hay que dar de alta los hilos con su código real del proveedor. |
 | A12 · Pruebas | 🟡 Parcial | Pruebas automáticas que GitHub Actions corre en cada pull request, pruebas de permisos en Supabase y recorrido con las tres cuentas del equipo. | Pruebas de usabilidad con el taller, con lector de pantalla y en un celular real. |
 | Publicación | ✅ Hecho | Publicada en Netlify en https://xokbil-studio.netlify.app desde `main` del repositorio `almeida-crypto/Xokbil-Studio`. Cada cambio en `main` se publica solo y cada pull request genera una vista previa. | Probarla en distintos dispositivos, incluido un celular real (ver A12). |
 
@@ -38,7 +38,7 @@ Resultados del 30 de noviembre de 2026:
 
 | Prueba | Resultado | Qué cubre |
 | --- | --- | --- |
-| `npm test` | 33 de 33 | Pedidos: validación por paso, importes en centavos, conteos del panel, datos enviados a Supabase. Inventario: altas, límites, filtro de existencias y conflictos. Ilustración: mangas, siluetas, bolsas, colores, bordado y alforzas. Archivos de bordado: formatos, tamaño, encabezado Tajima, rutas y nombre de descarga. Contraseña: largo, letras y números, confirmación y mensajes de error de Supabase. |
+| `npm test` | 34 de 34 | Pedidos: validación por paso, importes en centavos, conteos del panel, datos enviados a Supabase. Inventario: altas, límites, filtro de existencias y conflictos. Ilustración: mangas, siluetas, bolsas, colores, bordado y alforzas. Archivos de bordado: formatos, tamaño, encabezado Tajima, rutas y nombre de descarga. Contraseña: largo, letras y números, confirmación y mensajes de error de Supabase. |
 | `npm run build` | Correcto | Revisión de tipos de TypeScript y compilación. |
 | `tests/sql/supabase-a2.sql` | Correcto | Esquema: importes, clientes y pagos de otro taller, duplicados, negativos y RLS. |
 | `tests/sql/supabase-a3.sql` | Correcto | Acceso por rol: anónimo, sin membresía, Mostrador limitado a su taller y Producción sin datos de ventas. |
@@ -68,7 +68,8 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 30 nov 2026 | El repositorio pasa a `almeida-crypto/Xokbil-Studio` y la aplicación se publica en https://xokbil-studio.netlify.app. PR #7: filtro de existencias en el inventario. |
 | 30 nov 2026 | PR #8: archivos de bordado (A6), imagen de referencia y `.DST` en Supabase Storage, visibles en inventario, configurador y ficha técnica. |
 | 30 nov 2026 | PR #9: revisión automática con GitHub Actions, pruebas y compilación en cada pull request. |
-| 30 nov 2026 | Mi cuenta: consulta del acceso y cambio de contraseña desde la web. |
+| 30 nov 2026 | PR #10: Mi cuenta, con consulta del acceso y cambio de contraseña desde la web. |
+| 30 nov 2026 | La ficha técnica muestra la clave del hilo junto a su nombre. |
 
 ## Pendientes en orden propuesto
 

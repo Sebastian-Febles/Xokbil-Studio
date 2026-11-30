@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { Order } from '../../domain/orders'
 import { matchesSearch, money } from '../../lib/format'
 import { Icon, StageTag } from '../../ui/visuals'
+import { threadLabel } from './orderData'
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 const day = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })
@@ -133,10 +134,10 @@ export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string
   </>
 }
 
-/** Imagen de referencia y descarga del .DST del bordado de la ficha. */
-export type SheetDesignFiles = { imageUrl?: string; download?: () => Promise<void> }
+/** Datos vigentes del catálogo para la ficha: imagen y .DST del bordado y clave del hilo. */
+export type SheetEmbroidery = { imageUrl?: string; download?: () => Promise<void>; threadCode?: string }
 
-export function TechnicalSheet({ order, backTo, designFiles }: { order: Order; backTo: string; designFiles?: SheetDesignFiles }) {
+export function TechnicalSheet({ order, backTo, embroidery }: { order: Order; backTo: string; embroidery?: SheetEmbroidery }) {
   const [downloadFailed, setDownloadFailed] = useState(false)
   const specification = order.sheet ?? order.sale
   if (!specification) return null
@@ -167,18 +168,17 @@ export function TechnicalSheet({ order, backTo, designFiles }: { order: Order; b
         {design ? <><dl className="specs">
           <dt>Diseño</dt><dd>{design}</dd>
           <dt>Ubicación</dt><dd>{draft.placement}</dd>
-          <dt>Hilo</dt><dd>{thread}</dd>
+          <dt>Hilo</dt><dd>{threadLabel(thread, embroidery?.threadCode)}</dd>
         </dl>
-        {(designFiles?.imageUrl || designFiles?.download) && <div className="sheet-design">
-          {designFiles.imageUrl && <img src={designFiles.imageUrl} alt={`Referencia del bordado ${design}`} />}
-          {designFiles.download && <button type="button" className="button button-secondary no-print" onClick={() => {
+        {(embroidery?.imageUrl || embroidery?.download) && <div className="sheet-design">
+          {embroidery.imageUrl && <img src={embroidery.imageUrl} alt={`Referencia del bordado ${design}`} />}
+          {embroidery.download && <button type="button" className="button button-secondary no-print" onClick={() => {
             setDownloadFailed(false)
-            designFiles.download?.().catch(() => setDownloadFailed(true))
+            embroidery.download?.().catch(() => setDownloadFailed(true))
           }}><Icon name="download" />Descargar archivo DST</button>}
         </div>}
         {downloadFailed && <p className="field-error" role="alert">No pudimos descargar el archivo DST. Intenta de nuevo.</p>}
-        <p className="hint">{designFiles?.download ? 'Código de hilo pendiente de incorporar.'
-          : 'Archivo DST pendiente de cargar en Inventario. Código de hilo pendiente de incorporar.'}</p></> : <p>Prenda sin bordado.</p>}
+        {!embroidery?.download && <p className="hint">Archivo DST pendiente de cargar en Inventario.</p>}</> : <p>Prenda sin bordado.</p>}
       </section>
     </div>
     <div className="form-actions no-print">
