@@ -64,7 +64,7 @@ Cada persona cambia su contraseña en **Mi cuenta**, en el encabezado. Primero c
 - **Pagos.** Abonos parciales o liquidación del saldo. Supabase valida el saldo y no duplica un abono si se reintenta.
 - **Producción.** Lista o tablero de Pendiente a Entregado. La entrega se bloquea mientras quede saldo.
 - **Ficha técnica.** Conserva la especificación aprobada y se imprime o guarda como PDF desde el navegador.
-- **Inventario.** Telas, hilos y bordados. Administración da de alta registros y corrige el nombre y la existencia contada. La clave no cambia después del alta. Si otra cuenta cambió el registro, se muestran los datos vigentes en lugar de sobrescribirlos.
+- **Inventario.** Telas, hilos y bordados. Administración da de alta registros y corrige el nombre y la existencia contada. La clave no cambia después del alta. Si otra cuenta cambió el registro, se muestran los datos vigentes en lugar de sobrescribirlos. Cada cambio de existencia pide un motivo (conteo físico, compra recibida, uso en producción, merma o daño u otro) y queda en un registro con autor y fecha, que Administración consulta al corregir.
 - **Archivos de bordado.** Administración carga la imagen de referencia y el archivo Tajima `.DST` de cada diseño. La imagen aparece en el inventario, en el paso Bordado del configurador y en la ficha técnica, y todos los roles pueden descargar el `.DST`. Los archivos viven en un bucket privado de Supabase Storage.
 
 En pantallas estrechas la navegación pasa a una barra inferior. `public/manifest.webmanifest` permite instalar la web desde navegadores compatibles.

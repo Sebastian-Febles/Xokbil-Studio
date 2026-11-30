@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
-import { LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
 import {
-  hasSameStock, inventoryStock, putInventoryItem,
+  hasSameStock, putInventoryItem,
   type InventoryFields, type InventoryItem, type InventoryKind,
 } from '../../domain/inventory'
 import type { EmbroideryFileKind } from '../../domain/embroideryFiles'
-import { Inventory, type InventoryResult } from './Inventory'
+import { Inventory, type InventoryResult, type InventoryUpdate } from './Inventory'
 import { downloadDst, signEmbroideryImages, uploadEmbroideryFile } from './embroideryStorage'
 import {
-  findInventoryItem, inventoryColumns, inventoryTables, loadInventory, stockColumns, toInventoryItem, type InventoryRow,
+  correctStock, findInventoryItem, inventoryColumns, inventoryTables, loadAdjustments, loadInventory, stockColumns,
+  toInventoryItem, type InventoryRow,
 } from './inventoryData'
 
 const permissionMessage = 'Tu cuenta no tiene permiso para modificar el inventario de este taller.'
@@ -61,15 +62,23 @@ export function InventoryPage({ client, workshop, canEdit }: DataProps & { canEd
     return { item }
   }
 
-  async function update(kind: InventoryKind, expected: InventoryItem, fields: Omit<InventoryFields, 'code'>): Promise<InventoryResult> {
-    const changes: Record<string, unknown> = { name: fields.name }
-    let request = client.from(inventoryTables[kind]).update(changes)
-      .eq('workshop_id', workshop).eq('id', expected.id).eq('name', expected.name)
+  async function update(kind: InventoryKind, expected: InventoryItem, fields: InventoryUpdate): Promise<InventoryResult> {
     if (kind !== 'embroideries') {
-      changes[stockColumns[kind]] = fields.stock ?? 0
-      request = request.eq(stockColumns[kind], inventoryStock(kind, expected) ?? 0)
+      try {
+        const item = await correctStock(client, workshop, kind, expected, { ...fields, stock: fields.stock ?? 0 })
+        store(kind, item)
+        return { item }
+      } catch (failure) {
+        const reason = businessError(failure)
+        if (!reason) throw failure
+        // Si otra cuenta cambió el registro, el formulario se vuelve a abrir con los datos vigentes.
+        const current = reason.startsWith('Otra cuenta') ? await findInventoryItem(client, workshop, kind, expected.id) : undefined
+        if (current) store(kind, current)
+        return { message: reason, current }
+      }
     }
-    const { data: rows, error } = await request.select(inventoryColumns(kind))
+    const { data: rows, error } = await client.from(inventoryTables[kind]).update({ name: fields.name })
+      .eq('workshop_id', workshop).eq('id', expected.id).eq('name', expected.name).select(inventoryColumns(kind))
     if (error?.code === '42501') return { message: permissionMessage }
     if (error) throw error
     if (rows.length) {
@@ -102,6 +111,8 @@ export function InventoryPage({ client, workshop, canEdit }: DataProps & { canEd
     images, download: (item: InventoryItem) => downloadDst(client, item), upload: canEdit ? upload : undefined,
   }
 
-  return data ? <Inventory catalog={data} editor={canEdit ? { add, update } : undefined} files={files} />
+  const history = useCallback((item: InventoryItem) => loadAdjustments(client, workshop, item.id), [client, workshop])
+
+  return data ? <Inventory catalog={data} editor={canEdit ? { add, update, history } : undefined} files={files} />
     : <LoadingData title="Inventario y catálogos" failed={failed} retry={retry} />
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hasSameStock, matchesInventoryStock, parseInventoryFields, putInventoryItem, type InventoryItem } from '../src/domain/inventory.ts'
+import { hasSameStock, matchesInventoryStock, parseAdjustment, parseInventoryFields, putInventoryItem, type InventoryItem } from '../src/domain/inventory.ts'
 
 test('el alta de inventario valida clave, nombre y existencia según la categoría', () => {
   assert.deepEqual(parseInventoryFields('fabrics', { code: ' lino-01 ', name: ' Lino ', stock: '12,5' }),
@@ -50,4 +50,15 @@ test('una respuesta perdida se reconoce si el registro ya tiene los valores envi
   assert.equal(hasSameStock('fabrics', fabric, { name: 'Lino', stock: 2.5 }), true)
   assert.equal(hasSameStock('fabrics', fabric, { name: 'Lino', stock: 3 }), false)
   assert.equal(hasSameStock('embroideries', { id: 'e', code: 'e', name: 'Colibrí' }, { name: 'Colibrí' }), true)
+})
+
+test('la corrección de existencia exige motivo y "Otro" pide detalle', () => {
+  assert.deepEqual(parseAdjustment({ reason: '', note: '' }, false), {}, 'cambiar solo el nombre no pide motivo')
+  assert.equal((parseAdjustment({ reason: '', note: '' }, true) as { field: string }).field, 'reason')
+  assert.equal((parseAdjustment({ reason: 'Inventado', note: '' }, true) as { field: string }).field, 'reason')
+  assert.deepEqual(parseAdjustment({ reason: 'Conteo físico', note: '  ' }, true), { reason: 'Conteo físico', note: undefined })
+  assert.equal((parseAdjustment({ reason: 'Otro', note: ' ' }, true) as { field: string }).field, 'note')
+  assert.deepEqual(parseAdjustment({ reason: 'Otro', note: ' Préstamo a otro taller ' }, true),
+    { reason: 'Otro', note: 'Préstamo a otro taller' })
+  assert.equal((parseAdjustment({ reason: 'Merma o daño', note: 'x'.repeat(201) }, true) as { field: string }).field, 'note')
 })

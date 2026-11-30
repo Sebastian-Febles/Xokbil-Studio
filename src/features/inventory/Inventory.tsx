@@ -1,8 +1,8 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { imageAccept, type EmbroideryFileKind } from '../../domain/embroideryFiles'
 import {
-  inventoryLimits, inventoryStock, matchesInventoryStock, parseInventoryFields,
-  type InventoryCatalog, type InventoryFields, type InventoryIssue, type InventoryItem, type InventoryKind, type InventoryStockFilter,
+  adjustmentNoteLimit, adjustmentReasons, inventoryLimits, inventoryStock, matchesInventoryStock, parseAdjustment,
+  parseInventoryFields, type AdjustmentReason, type InventoryAdjustment, type InventoryCatalog, type InventoryFields, type InventoryIssue, type InventoryItem, type InventoryKind, type InventoryStockFilter,
 } from '../../domain/inventory'
 import { matchesSearch } from '../../lib/format'
 import { Icon, type IconName } from '../../ui/visuals'
@@ -21,10 +21,52 @@ const stockLabels: Partial<Record<InventoryKind, string>> = {
 
 /** Resultado de guardar: el registro guardado o un mensaje. `current` trae el dato vigente si otra cuenta lo cambió. */
 export type InventoryResult = { item: InventoryItem } | { message: string; current?: InventoryItem }
+/** Corrección: nombre, existencia y, si la existencia cambia, motivo y detalle para el registro. */
+export type InventoryUpdate = Omit<InventoryFields, 'code'> & { reason?: AdjustmentReason; note?: string }
 export type InventoryEditor = {
   add: (kind: InventoryKind, fields: InventoryFields) => InventoryResult | Promise<InventoryResult>
-  update: (kind: InventoryKind, expected: InventoryItem, fields: Omit<InventoryFields, 'code'>) =>
+  update: (kind: InventoryKind, expected: InventoryItem, fields: InventoryUpdate) =>
     InventoryResult | Promise<InventoryResult>
+  /** Últimas correcciones de existencia de una tela o un hilo. */
+  history?: (item: InventoryItem) => Promise<InventoryAdjustment[]>
+}
+
+const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
+
+function stockText(kind: InventoryKind, value: number) {
+  return kind === 'fabrics' ? meters.format(value) : `${value} ${value === 1 ? 'carrete' : 'carretes'}`
+}
+
+/** Historial de correcciones de un registro, del más reciente al más antiguo. */
+function AdjustmentHistory({ kind, item, load }: {
+  kind: InventoryKind; item: InventoryItem; load: (item: InventoryItem) => Promise<InventoryAdjustment[]>
+}) {
+  const [entries, setEntries] = useState<InventoryAdjustment[]>()
+  const [failed, setFailed] = useState(false)
+  const stock = inventoryStock(kind, item)
+
+  useEffect(() => {
+    let active = true
+    setFailed(false)
+    load(item).then((rows) => { if (active) setEntries(rows) }).catch(() => { if (active) setFailed(true) })
+    return () => { active = false }
+  }, [load, item.id, stock]) // Se vuelve a consultar cuando cambia la existencia guardada.
+
+  return <section className="adjustment-history" aria-labelledby={`history-${item.id}`}>
+    <h4 id={`history-${item.id}`}>Últimas correcciones</h4>
+    {failed ? <p className="hint">No pudimos cargar el registro de correcciones.</p>
+      : !entries ? <p className="hint">Cargando registro…</p>
+      : !entries.length ? <p className="hint">Aún no hay correcciones registradas. El registro empezó el 30 de noviembre de 2026.</p>
+      : <ol className="adjustment-list">
+        {entries.map((entry) => <li key={entry.id}>
+          <span className="adjustment-change">{entry.previous === undefined
+            ? `Alta con ${stockText(kind, entry.next)}`
+            : `${stockText(kind, entry.previous)} → ${stockText(kind, entry.next)}`}</span>
+          <span className="adjustment-reason">{entry.reason}{entry.note && ` · ${entry.note}`}</span>
+          <span className="hint">{dateTime.format(new Date(entry.at))}{entry.author && ` · ${entry.author}`}</span>
+        </li>)}
+      </ol>}
+  </section>
 }
 /** Archivos de bordado: URL firmadas de las imágenes por ruta, descarga del .DST y, para Administración, carga. */
 export type EmbroideryFiles = {
@@ -92,12 +134,22 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
       focusLater(`inventory-${fields.field}`)
       return
     }
+    const current = editingItem ?? (editing.mode === 'edit' ? editing.item : undefined)
+    const adjustment = current && kind !== 'embroideries'
+      ? parseAdjustment({ reason: String(data.get('reason') ?? ''), note: String(data.get('note') ?? '') },
+        fields.stock !== inventoryStock(kind, current))
+      : {}
+    if ('field' in adjustment) {
+      setProblem(adjustment)
+      focusLater(`inventory-${adjustment.field}`)
+      return
+    }
     setSaving(true)
     setProblem(undefined)
     try {
       const result = editing.mode === 'new'
         ? await editor.add(kind, fields)
-        : await editor.update(kind, editingItem ?? editing.item, { name: fields.name, stock: fields.stock })
+        : await editor.update(kind, editingItem ?? editing.item, { name: fields.name, stock: fields.stock, ...adjustment })
       if ('message' in result) {
         setProblem({ field: 'form', message: result.message })
         if (result.current) setEditing({ mode: 'edit', item: result.current })
@@ -210,6 +262,19 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
           defaultValue={editingItem ? String(inventoryStock(kind, editingItem) ?? 0) : '0'}
           aria-invalid={problem?.field === 'stock' || undefined} />
       </div>}
+      {editingItem && stockLabels[kind] && <>
+        <div className="field"><label htmlFor="inventory-reason">Motivo si cambia la existencia</label>
+          <select id="inventory-reason" name="reason" defaultValue="" aria-invalid={problem?.field === 'reason' || undefined}>
+            <option value="">Elige un motivo</option>
+            {adjustmentReasons.map((reason) => <option key={reason} value={reason}>{reason}</option>)}
+          </select>
+        </div>
+        <div className="field"><label htmlFor="inventory-note">Detalle (opcional)</label>
+          <input id="inventory-note" name="note" maxLength={adjustmentNoteLimit} autoComplete="off"
+            aria-invalid={problem?.field === 'note' || undefined} aria-describedby="inventory-note-hint" />
+          <span className="hint" id="inventory-note-hint">Obligatorio si el motivo es «Otro».</span>
+        </div>
+      </>}
     </div>
     {problem && <p className="field-error" role="alert">{problem.message}</p>}
     <div className="form-actions">
@@ -217,6 +282,7 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
         onClick={() => close(editingItem ? `inventory-edit-${editingItem.id}` : 'inventory-new')}>Cancelar</button>
       <button className="button" type="submit" disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</button>
     </div>
+    {editingItem && stockLabels[kind] && editor.history && <AdjustmentHistory kind={kind} item={editingItem} load={editor.history} />}
   </form>
 
   return <>
