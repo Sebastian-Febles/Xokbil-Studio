@@ -55,6 +55,8 @@ where slug = 'xokbil-studio';
 | Mostrador | `counter` | Clientes, pedidos y abonos |
 | Producción | `production` | Tablero de producción, fichas técnicas y consulta del inventario, sin importes ni clientes |
 
+Cada persona cambia su contraseña en **Mi cuenta**, en el encabezado. Primero confirma la actual. La nueva debe tener al menos 8 caracteres, con letras y números. Al guardarla, se cierran sus sesiones en otros equipos.
+
 ## Qué hace la aplicación
 
 - **Clientes.** Alta, búsqueda por nombre o teléfono e historial de pedidos.
@@ -76,6 +78,7 @@ src/
   auth/                    Inicio de sesión y membresías del taller
   domain/                  Reglas sin dependencias: pedidos e inventario
   features/
+    account/               Mi cuenta y cambio de contraseña
     customers/             Directorio de clientes
     dashboard/             Panel principal
     inventory/             Catálogo e inventario editable

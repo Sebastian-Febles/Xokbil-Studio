@@ -20,7 +20,7 @@ La aplicación está publicada en **https://xokbil-studio.netlify.app** y tambi�
 | --- | --- | --- | --- |
 | A1 · Base web | ✅ Hecho | Navegación por rol, diseño adaptable, barra inferior en celular e instalación como app web (`manifest.webmanifest`). | — |
 | A2 · Base de datos | ✅ Hecho | 12 tablas en 5 migraciones, llaves por taller, restricciones y RLS. Ver [BASE_DE_DATOS.md](BASE_DE_DATOS.md). | — |
-| A3 · Autenticación y roles | ✅ Hecho | Inicio de sesión con correo y contraseña. Roles Administración, Mostrador y Producción con permisos en la base de datos. | Cambio de contraseña desde la web. Activar en Supabase la protección contra contraseñas filtradas. |
+| A3 · Autenticación y roles | ✅ Hecho | Inicio de sesión con correo y contraseña. Roles Administración, Mostrador y Producción con permisos en la base de datos. En **Mi cuenta**, cada persona ve su correo, rol y taller, y cambia su contraseña: primero confirma la actual y al guardar se cierran sus sesiones en otros equipos. Supabase Auth exige al menos 8 caracteres con letras y números, la misma regla que la web. | La protección contra contraseñas filtradas de Supabase requiere el plan Pro; el proyecto está en el plan gratuito. |
 | A4 · Clientes e historial | ✅ Hecho | Alta, búsqueda por nombre o teléfono, ficha del cliente y su historial de pedidos con saldo. | — |
 | A5 · Inventario | 🟡 Parcial | Telas, hilos y bordados. Administración da de alta y corrige nombre y existencia sin sobrescribir cambios de otra cuenta. | Capturar el conteo real (hoy las existencias están en cero). Acordar en qué etapa se descuenta el material y si las correcciones se registran con motivo y autor. |
 | A6 · Catálogo de bordados | ✅ Hecho | Catálogo con clave y nombre. Administración carga la imagen de referencia (PNG, JPG o WebP) y el archivo Tajima `.DST` de cada diseño en un espacio privado de Supabase Storage. La imagen se ve en el inventario, en el paso Bordado del configurador y en la ficha técnica; todos los roles descargan el `.DST`. | Cargar los archivos reales de cada diseño. |
@@ -38,7 +38,7 @@ Resultados del 30 de noviembre de 2026:
 
 | Prueba | Resultado | Qué cubre |
 | --- | --- | --- |
-| `npm test` | 28 de 28 | Pedidos: validación por paso, importes en centavos, conteos del panel, datos enviados a Supabase. Inventario: altas, límites, filtro de existencias y conflictos. Ilustración: mangas, siluetas, bolsas, colores, bordado y alforzas. Archivos de bordado: formatos, tamaño, encabezado Tajima, rutas y nombre de descarga. |
+| `npm test` | 33 de 33 | Pedidos: validación por paso, importes en centavos, conteos del panel, datos enviados a Supabase. Inventario: altas, límites, filtro de existencias y conflictos. Ilustración: mangas, siluetas, bolsas, colores, bordado y alforzas. Archivos de bordado: formatos, tamaño, encabezado Tajima, rutas y nombre de descarga. Contraseña: largo, letras y números, confirmación y mensajes de error de Supabase. |
 | `npm run build` | Correcto | Revisión de tipos de TypeScript y compilación. |
 | `tests/sql/supabase-a2.sql` | Correcto | Esquema: importes, clientes y pagos de otro taller, duplicados, negativos y RLS. |
 | `tests/sql/supabase-a3.sql` | Correcto | Acceso por rol: anónimo, sin membresía, Mostrador limitado a su taller y Producción sin datos de ventas. |
@@ -67,7 +67,8 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 30 nov 2026 | PR #5: ilustración paramétrica de la prenda en el configurador, documentación de la base de datos, prueba SQL del flujo de pedidos y este documento. |
 | 30 nov 2026 | El repositorio pasa a `almeida-crypto/Xokbil-Studio` y la aplicación se publica en https://xokbil-studio.netlify.app. PR #7: filtro de existencias en el inventario. |
 | 30 nov 2026 | PR #8: archivos de bordado (A6), imagen de referencia y `.DST` en Supabase Storage, visibles en inventario, configurador y ficha técnica. |
-| 30 nov 2026 | Revisión automática con GitHub Actions: pruebas y compilación en cada pull request. |
+| 30 nov 2026 | PR #9: revisión automática con GitHub Actions, pruebas y compilación en cada pull request. |
+| 30 nov 2026 | Mi cuenta: consulta del acceso y cambio de contraseña desde la web. |
 
 ## Pendientes en orden propuesto
 
@@ -75,7 +76,7 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 2. **Pruebas con usuarios del taller:** usabilidad (formativa y sumativa), lector de pantalla y celular real en la versión publicada, siguiendo los protocolos del reporte de la Unidad 3.
 3. **Cargar los archivos reales de bordado** (imagen y `.DST`) de cada diseño desde Inventario.
 4. **Metraje y costo** a partir del patronaje validado.
-5. **Cuentas:** cambio de contraseña desde la web y protección contra contraseñas filtradas en la configuración de Authentication de Supabase.
+5. **Contraseñas filtradas:** si el proyecto pasa al plan Pro de Supabase, activar **Prevent use of leaked passwords** en **Authentication → Sign In / Providers → Email**. El plan gratuito no lo permite.
 6. **Proteger `main`:** en GitHub, exigir que la revisión automática pase antes de fusionar un pull request.
 
 ## Datos de prueba que se conservan

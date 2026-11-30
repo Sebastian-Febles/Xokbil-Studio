@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Link, Route, Routes } from 'react-router-dom'
-import { AccessScreen, WorkshopAccess, type Membership } from '../auth/WorkshopAccess'
+import { AccessScreen, roleLabels, WorkshopAccess, type Membership } from '../auth/WorkshopAccess'
 import { loadSupabaseClient } from '../lib/supabase'
+import { AccountPage } from '../features/account/AccountPage'
 import { CustomersPage } from '../features/customers/CustomersPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { InventoryPage } from '../features/inventory/InventoryPage'
@@ -31,6 +32,7 @@ function WorkshopRoutes({ client, membership, controls }: {
       <Route path="/pedidos/:id" element={guard('/pedidos', <OrderPage {...data} canSell />)} />
       <Route path="/produccion" element={guard('/produccion', <ProductionPage {...data} canSell={canSell} />)} />
       <Route path="/fichas/:id" element={<OrderPage {...data} canSell={canSell} sheet />} />
+      <Route path="/cuenta" element={<AccountPage client={client} role={roleLabels[role]} workshop={membership.name} />} />
       <Route path="*" element={<Notice title="Página fuera del taller" detail="La dirección solicitada no corresponde a una sección disponible.">{home}</Notice>} />
     </Routes>
   </WorkshopShell>
