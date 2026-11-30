@@ -23,12 +23,12 @@ La aplicación está publicada en **https://xokbil-studio.netlify.app** y tambi�
 | A3 · Autenticación y roles | ✅ Hecho | Inicio de sesión con correo y contraseña. Roles Administración, Mostrador y Producción con permisos en la base de datos. | Cambio de contraseña desde la web. Activar en Supabase la protección contra contraseñas filtradas. |
 | A4 · Clientes e historial | ✅ Hecho | Alta, búsqueda por nombre o teléfono, ficha del cliente y su historial de pedidos con saldo. | — |
 | A5 · Inventario | 🟡 Parcial | Telas, hilos y bordados. Administración da de alta y corrige nombre y existencia sin sobrescribir cambios de otra cuenta. | Capturar el conteo real (hoy las existencias están en cero). Acordar en qué etapa se descuenta el material y si las correcciones se registran con motivo y autor. |
-| A6 · Catálogo de bordados | 🟡 Parcial | Catálogo con clave y nombre. El configurador lo usa y la ilustración dibuja colibrí, greca o flor. | Imagen de referencia y archivo `.DST` en Supabase Storage. |
+| A6 · Catálogo de bordados | ✅ Hecho | Catálogo con clave y nombre. Administración carga la imagen de referencia (PNG, JPG o WebP) y el archivo Tajima `.DST` de cada diseño en un espacio privado de Supabase Storage. La imagen se ve en el inventario, en el paso Bordado del configurador y en la ficha técnica; todos los roles descargan el `.DST`. | Cargar los archivos reales de cada diseño. |
 | A7 · Configurador | ✅ Hecho | Cuatro pasos, plantilla Clásica Tekit, validación por paso y vista de referencia que dibuja prenda, cuello, manga, bolsas, alforzas, tela y bordado con animaciones. | — |
 | A8 · Consumo y costos | ⏳ Pendiente | La tabla de telas ya tiene costo por metro. | Calcular el metraje con el patronaje validado por el taller y el costo del pedido. |
 | A9 · Pedidos y cuentas por cobrar | ✅ Hecho | Folio `TK-AAAA-NNN`, anticipo, abonos parciales, liquidación, filtro de pedidos con saldo y total por cobrar. Un reintento no duplica pedidos ni abonos. | — |
 | A10 · Producción | ✅ Hecho | Lista y tablero de Pendiente a Entregado. Si otra cuenta cambió la etapa, avisa en lugar de sobrescribir. Entrega bloqueada con saldo. | — |
-| A11 · Ficha técnica | ✅ Hecho | Ficha de corte y bordado con la especificación aprobada. Se imprime o guarda como PDF desde el navegador. | Agregar metraje (A8), archivo `.DST` y código de hilo (A6). |
+| A11 · Ficha técnica | ✅ Hecho | Ficha de corte y bordado con la especificación aprobada, imagen de referencia del bordado y descarga del `.DST`. Se imprime o guarda como PDF desde el navegador. | Agregar metraje (A8) y código de hilo. |
 | A12 · Pruebas | 🟡 Parcial | Pruebas automáticas, pruebas de permisos en Supabase y recorrido con las tres cuentas del equipo. | Pruebas de usabilidad con el taller, con lector de pantalla y en un celular real. |
 | Publicación | ✅ Hecho | Publicada en Netlify en https://xokbil-studio.netlify.app desde `main` del repositorio `almeida-crypto/Xokbil-Studio`. Cada cambio en `main` se publica solo y cada pull request genera una vista previa. | Probarla en distintos dispositivos, incluido un celular real (ver A12). |
 
@@ -38,11 +38,12 @@ Resultados del 30 de noviembre de 2026:
 
 | Prueba | Resultado | Qué cubre |
 | --- | --- | --- |
-| `npm test` | 21 de 21 | Pedidos: validación por paso, importes en centavos, conteos del panel, datos enviados a Supabase. Inventario: altas, límites y conflictos. Ilustración: mangas, siluetas, bolsas, colores, bordado y alforzas. |
+| `npm test` | 28 de 28 | Pedidos: validación por paso, importes en centavos, conteos del panel, datos enviados a Supabase. Inventario: altas, límites, filtro de existencias y conflictos. Ilustración: mangas, siluetas, bolsas, colores, bordado y alforzas. Archivos de bordado: formatos, tamaño, encabezado Tajima, rutas y nombre de descarga. |
 | `npm run build` | Correcto | Revisión de tipos de TypeScript y compilación. |
 | `tests/sql/supabase-a2.sql` | Correcto | Esquema: importes, clientes y pagos de otro taller, duplicados, negativos y RLS. |
 | `tests/sql/supabase-a3.sql` | Correcto | Acceso por rol: anónimo, sin membresía, Mostrador limitado a su taller y Producción sin datos de ventas. |
 | `tests/sql/supabase-a12.sql` | Correcto | Inventario: alta y corrección solo por Administración, clave y costo protegidos. |
+| `tests/sql/supabase-a6.sql` | Correcto | Archivos de bordado: solo Administración sube la imagen y el `.DST` de un bordado de su taller y con nombres permitidos; Mostrador y Producción los consultan sin modificarlos; otro taller no los ve; las rutas guardadas pertenecen al mismo bordado; la ficha guarda el bordado y el hilo aprobados. |
 | `tests/sql/supabase-pedidos.sql` | Correcto | Flujo completo con las funciones de la web: confirmación con anticipo y reintento, folio consecutivo, rechazos (anticipo mayor al total, alforzas de más de 16 cm, cliente de otro taller), abonos sin duplicar ni exceder el saldo, avance por etapas, entrega bloqueada con saldo, liquidación, entrega y aislamiento entre talleres. |
 | Versión publicada | Correcto | En https://xokbil-studio.netlify.app: acceso público sin cuenta de Netlify, encabezados de seguridad activos y solo la clave publicable de Supabase en la página. Recorrido con las tres cuentas: Administración ve todo; Mostrador ve panel, pedidos con abonos y clientes, y no entra a Producción ni a Inventario; Producción ve panel, tablero, fichas e inventario de solo consulta, y no entra a Pedidos ni a Clientes. |
 | Revisión en el navegador | Correcto | Panel, pedidos con filtro de saldo, detalle del pedido, ficha técnica, producción, inventario, clientes y configurador con la cuenta de Administración. Los importes coinciden entre pantallas. Por ejemplo, TK-2026-001: $1,000.00 total, $550.00 pagado, $450.00 de saldo. |
@@ -64,13 +65,14 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 28 nov 2026 | PR #3: conexión a Supabase, cuentas por rol, inventario editable y retiro del modo de demostración. El código se reorganizó por funcionalidad (`src/features/`). |
 | 28 nov 2026 | PR #4: mejoras de diseño (filas de pedidos, filtro por saldo, resumen de cuenta, navegación entre pasos del configurador, vista de producción recordada) y configuración de Netlify. |
 | 30 nov 2026 | PR #5: ilustración paramétrica de la prenda en el configurador, documentación de la base de datos, prueba SQL del flujo de pedidos y este documento. |
-| 30 nov 2026 | El repositorio pasa a `almeida-crypto/Xokbil-Studio` y la aplicación se publica en https://xokbil-studio.netlify.app. |
+| 30 nov 2026 | El repositorio pasa a `almeida-crypto/Xokbil-Studio` y la aplicación se publica en https://xokbil-studio.netlify.app. PR #7: filtro de existencias en el inventario. |
+| 30 nov 2026 | Archivos de bordado (A6): imagen de referencia y `.DST` en Supabase Storage, visibles en inventario, configurador y ficha técnica. |
 
 ## Pendientes en orden propuesto
 
 1. **Capturar el inventario real** y acordar con el taller el descuento de material por etapa y el registro de correcciones.
 2. **Pruebas con usuarios del taller:** usabilidad (formativa y sumativa), lector de pantalla y celular real en la versión publicada, siguiendo los protocolos del reporte de la Unidad 3.
-3. **Archivos de bordado:** imagen de referencia y `.DST` en Supabase Storage, visibles en la ficha.
+3. **Cargar los archivos reales de bordado** (imagen y `.DST`) de cada diseño desde Inventario.
 4. **Metraje y costo** a partir del patronaje validado.
 5. **Cuentas:** cambio de contraseña desde la web y protección contra contraseñas filtradas en la configuración de Authentication de Supabase.
 6. **Integración continua:** correr `npm test` y `npm run build` en cada pull request con GitHub Actions.

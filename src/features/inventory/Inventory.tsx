@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { imageAccept, type EmbroideryFileKind } from '../../domain/embroideryFiles'
 import {
   inventoryLimits, inventoryStock, matchesInventoryStock, parseInventoryFields,
   type InventoryCatalog, type InventoryFields, type InventoryIssue, type InventoryItem, type InventoryKind, type InventoryStockFilter,
@@ -25,6 +26,12 @@ export type InventoryEditor = {
   update: (kind: InventoryKind, expected: InventoryItem, fields: Omit<InventoryFields, 'code'>) =>
     InventoryResult | Promise<InventoryResult>
 }
+/** Archivos de bordado: URL firmadas de las imágenes por ruta, descarga del .DST y, para Administración, carga. */
+export type EmbroideryFiles = {
+  images: Record<string, string>
+  download: (item: InventoryItem) => Promise<void>
+  upload?: (item: InventoryItem, kind: EmbroideryFileKind, file: File) => Promise<{ item: InventoryItem } | { message: string }>
+}
 type Editing = { mode: 'new' } | { mode: 'edit'; item: InventoryItem }
 type Problem = InventoryIssue | { field: 'form'; message: string }
 
@@ -39,7 +46,9 @@ function focusLater(id: string) {
   requestAnimationFrame(() => document.getElementById(id)?.focus())
 }
 
-export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; editor?: InventoryEditor }) {
+const fileLabels: Record<EmbroideryFileKind, string> = { reference: 'la imagen de referencia', dst: 'el archivo DST' }
+
+export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalog; editor?: InventoryEditor; files?: EmbroideryFiles }) {
   const [category, setCategory] = useState<Category>(categories[0])
   const [query, setQuery] = useState('')
   const [stockFilter, setStockFilter] = useState<InventoryStockFilter>('all')
@@ -47,6 +56,8 @@ export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; edit
   const [problem, setProblem] = useState<Problem>()
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
+  const [filesOpen, setFilesOpen] = useState<string>()
+  const [fileProblem, setFileProblem] = useState('')
   const kind = category.key
   const items = catalog[kind]
   const visible = items.filter((item) =>
@@ -61,6 +72,7 @@ export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; edit
   }
 
   function open(next: Editing) {
+    setFilesOpen(undefined)
     setEditing(next)
     setProblem(undefined)
     setNotice('')
@@ -100,6 +112,82 @@ export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; edit
     } finally {
       setSaving(false)
     }
+  }
+
+  function toggleFiles(item: InventoryItem) {
+    setFileProblem('')
+    setNotice('')
+    if (filesOpen === item.id) {
+      setFilesOpen(undefined)
+      focusLater(`inventory-files-${item.id}`)
+      return
+    }
+    setEditing(undefined)
+    setFilesOpen(item.id)
+    focusLater(`design-reference-${item.id}`)
+  }
+
+  async function chooseFile(item: InventoryItem, kind: EmbroideryFileKind, event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file || !files?.upload || saving) return
+    setSaving(true)
+    setFileProblem('')
+    setNotice('')
+    try {
+      const result = await files.upload(item, kind, file)
+      if ('message' in result) setFileProblem(result.message)
+      else setNotice(`Se cargó ${fileLabels[kind]} de ${result.item.name}.`)
+    } catch {
+      setFileProblem('No pudimos cargar el archivo. Revisa la conexión e intenta de nuevo.')
+    } finally {
+      input.value = ''
+      setSaving(false)
+    }
+  }
+
+  async function download(item: InventoryItem) {
+    if (!files) return
+    setFileProblem('')
+    try {
+      await files.download(item)
+    } catch {
+      setNotice('')
+      setFileProblem('No pudimos descargar el archivo DST. Intenta de nuevo.')
+    }
+  }
+
+  const imageOf = (item: InventoryItem) => item.referencePath ? files?.images[item.referencePath] : undefined
+
+  const filesPanel = (item: InventoryItem) => {
+    const image = imageOf(item)
+    return <div className="workflow-card inset design-files" role="group" aria-labelledby={`design-files-title-${item.id}`}>
+      <h3 id={`design-files-title-${item.id}`}>Archivos de {item.name}</h3>
+      <div className="design-files-grid">
+        <figure className="design-preview">
+          {image ? <img src={image} alt={`Referencia del bordado ${item.name}`} /> : <span>Sin imagen de referencia</span>}
+        </figure>
+        <div className="design-files-fields">
+          <div className="field"><label htmlFor={`design-reference-${item.id}`}>Imagen de referencia</label>
+            <input id={`design-reference-${item.id}`} type="file" accept={imageAccept} disabled={saving}
+              onChange={(event) => chooseFile(item, 'reference', event)} />
+            <span className="hint">PNG, JPG o WebP de hasta 5 MB.{item.referencePath && ' Elige otra para reemplazarla.'}</span>
+          </div>
+          <div className="field"><label htmlFor={`design-dst-${item.id}`}>Archivo de bordado (.DST)</label>
+            <input id={`design-dst-${item.id}`} type="file" accept=".dst,.DST" disabled={saving}
+              onChange={(event) => chooseFile(item, 'dst', event)} />
+            <span className="hint">{item.dstPath ? 'Ya hay un archivo cargado. Elige otro para reemplazarlo.' : 'Formato Tajima, hasta 5 MB.'}</span>
+          </div>
+          {item.dstPath && <button type="button" className="button button-secondary design-download" disabled={saving}
+            onClick={() => download(item)}><Icon name="download" />Descargar DST</button>}
+        </div>
+      </div>
+      {saving && <p className="hint">Cargando archivo…</p>}
+      {fileProblem && <p className="field-error" role="alert">{fileProblem}</p>}
+      <div className="form-actions">
+        <button type="button" className="button button-secondary" disabled={saving} onClick={() => toggleFiles(item)}>Cerrar</button>
+      </div>
+    </div>
   }
 
   const form = editor && editing && <form className="workflow-card inset" onSubmit={submit} noValidate
@@ -146,6 +234,7 @@ export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; edit
         {categories.map((item) => <button key={item.key} type="button" className="button button-secondary" disabled={saving}
           aria-pressed={kind === item.key} onClick={() => {
             setCategory(item); setQuery(''); setStockFilter('all'); setEditing(undefined); setProblem(undefined); setNotice('')
+            setFilesOpen(undefined); setFileProblem('')
           }}>
           <Icon name={item.icon} />{item.label}
         </button>)}
@@ -170,9 +259,19 @@ export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; edit
         ? <ul className="record-list">
           {visible.map((item) => <li key={item.id}>
             <div className="inventory-row">
-              <span className="icon-tile"><Icon name={category.icon} /></span>
+              {imageOf(item)
+                ? <img className="design-thumb" src={imageOf(item)} alt="" />
+                : <span className="icon-tile"><Icon name={category.icon} /></span>}
               <span className="inventory-name"><strong>{item.name}</strong><span className="inventory-code">Clave {item.code}</span></span>
               {stockTag(kind, item)}
+              {kind === 'embroideries' && files && <span className={item.dstPath ? 'tag' : 'tag tag-empty'}>
+                {item.dstPath ? 'DST cargado' : 'Sin DST'}</span>}
+              {kind === 'embroideries' && files?.upload && <button id={`inventory-files-${item.id}`} type="button"
+                className="button button-secondary inventory-edit" disabled={saving} aria-expanded={filesOpen === item.id}
+                aria-label={`Archivos de ${item.name}`} onClick={() => toggleFiles(item)}>Archivos</button>}
+              {kind === 'embroideries' && files && !files.upload && item.dstPath && <button type="button"
+                className="button button-secondary inventory-edit" aria-label={`Descargar DST de ${item.name}`}
+                onClick={() => download(item)}><Icon name="download" />DST</button>}
               {editor && <button id={`inventory-edit-${item.id}`} type="button" className="button button-secondary inventory-edit"
                 disabled={saving} aria-expanded={editingItem?.id === item.id} aria-label={`Corregir ${item.name}`}
                 onClick={() => editingItem?.id === item.id ? close(`inventory-edit-${item.id}`) : open({ mode: 'edit', item })}>
@@ -180,10 +279,12 @@ export function Inventory({ catalog, editor }: { catalog: InventoryCatalog; edit
               </button>}
             </div>
             {editingItem?.id === item.id && form}
+            {kind === 'embroideries' && filesOpen === item.id && filesPanel(item)}
           </li>)}
         </ul>
         : <p className="hint">{items.length ? 'No hay registros que coincidan con la búsqueda y los filtros.' : 'Todavía no hay registros en esta categoría.'}</p>}
       {!editor && <p className="hint">Solo Administración puede dar de alta materiales o corregir existencias.</p>}
+      {!files?.upload && kind === 'embroideries' && fileProblem && <p className="field-error" role="alert">{fileProblem}</p>}
     </section>
   </>
 }

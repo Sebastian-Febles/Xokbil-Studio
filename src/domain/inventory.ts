@@ -2,7 +2,11 @@
 // Supabase limita las altas y correcciones a Administración (migración workshop_inventory_admin).
 
 export type InventoryKind = 'fabrics' | 'threads' | 'embroideries'
-export type InventoryItem = { id: string; code: string; name: string; meters?: number; spools?: number }
+export type InventoryItem = {
+  id: string; code: string; name: string; meters?: number; spools?: number
+  /** Rutas en Supabase Storage de la imagen de referencia y del archivo .DST de un bordado. */
+  referencePath?: string; dstPath?: string
+}
 export type InventoryCatalog = Record<InventoryKind, InventoryItem[]>
 export type InventoryFields = { code: string; name: string; stock?: number }
 export type InventoryIssue = { field: 'code' | 'name' | 'stock'; message: string }
