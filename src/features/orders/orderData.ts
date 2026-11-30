@@ -45,6 +45,13 @@ export function toDraft(config: Config): Draft {
   }
 }
 
+/** Hilo como aparece en la ficha: nombre y, si se conoce, la clave del catálogo para pedirlo en el taller. */
+export function threadLabel(name: string | undefined, code?: string) {
+  const label = name?.trim() ?? ''
+  const key = code?.trim()
+  return key && label ? `${label} · clave ${key}` : label || (key ? `Clave ${key}` : '')
+}
+
 export function orderConfirmation(workshop: string, customer: string, draft: Draft, price: string, deposit: string) {
   const unitCents = parseCents(price)
   const depositCents = parseCents(deposit)

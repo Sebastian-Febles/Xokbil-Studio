@@ -7,7 +7,7 @@ import { downloadDst, signEmbroideryImages } from '../inventory/embroideryStorag
 import { loadInventory } from '../inventory/inventoryData'
 import { Configurator } from './Configurator'
 import { loadProduction, loadSales, orderConfirmation, saveOrderPayment, toDraft } from './orderData'
-import { SaleDetail, Sales, TechnicalSheet, type SheetDesignFiles } from './Sales'
+import { SaleDetail, Sales, TechnicalSheet, type SheetEmbroidery } from './Sales'
 
 async function loadConfigurator(client: DataProps['client'], workshop: string, signal: AbortSignal) {
   const [customers, catalog, templates] = await Promise.all([
@@ -79,26 +79,36 @@ function SavedOrder({ client, workshop, folio, sheet, canSell }: DataProps & {
   const { data, setData, failed, retry } = useWorkshopData(client, workshop, loader)
   const request = useRef<{ id: string; cents: number } | null>(null)
   const designId = sheet ? data?.[0]?.sheet?.draft.designId : undefined
-  const [designFiles, setDesignFiles] = useState<SheetDesignFiles>()
+  const threadId = sheet ? data?.[0]?.sheet?.draft.threadId : undefined
+  const [embroidery, setEmbroidery] = useState<SheetEmbroidery>()
 
-  // La ficha muestra la imagen y el .DST vigentes del bordado aprobado. Si no se pueden consultar, la ficha se ve igual.
+  // La ficha muestra la imagen, el .DST y la clave del hilo vigentes en el catálogo. Si no se pueden consultar, la ficha se ve igual.
   useEffect(() => {
     if (!designId) return
     let active = true
     ;(async () => {
-      const { data: design, error } = await client.from('embroidery_designs').select('code,reference_path,dst_path')
-        .eq('workshop_id', workshop).eq('id', designId).maybeSingle()
-      if (error || !design || !active) return
-      const images = design.reference_path ? await signEmbroideryImages(client, [design.reference_path]) : {}
+      const [designResult, threadResult] = await Promise.all([
+        client.from('embroidery_designs').select('code,reference_path,dst_path')
+          .eq('workshop_id', workshop).eq('id', designId).maybeSingle(),
+        threadId
+          ? client.from('threads').select('code').eq('workshop_id', workshop).eq('id', threadId).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+      ])
+      const design = designResult.error ? null : designResult.data
+      const threadCode = threadResult.error ? undefined : threadResult.data?.code
+      const images = design?.reference_path
+        ? await signEmbroideryImages(client, [design.reference_path]).catch((): Record<string, string> => ({}))
+        : {}
       if (!active) return
-      const dstPath = design.dst_path ?? undefined
-      setDesignFiles({
-        imageUrl: design.reference_path ? images[design.reference_path] : undefined,
-        download: dstPath ? () => downloadDst(client, { code: design.code, dstPath }) : undefined,
+      const dstPath = design?.dst_path ?? undefined
+      setEmbroidery({
+        imageUrl: design?.reference_path ? images[design.reference_path] : undefined,
+        download: design && dstPath ? () => downloadDst(client, { code: design.code, dstPath }) : undefined,
+        threadCode,
       })
     })().catch(() => undefined)
     return () => { active = false }
-  }, [client, workshop, designId])
+  }, [client, workshop, designId, threadId])
 
   async function pay(amount: string) {
     const cents = parseCents(amount)
@@ -127,7 +137,7 @@ function SavedOrder({ client, workshop, folio, sheet, canSell }: DataProps & {
     <h1 tabIndex={-1}>{title}</h1><p>El folio solicitado no está disponible en este taller.</p>
     <Link className="button" to={canSell ? '/pedidos' : '/produccion'}>Volver a la lista</Link>
   </section>
-  return sheet ? <TechnicalSheet order={order} backTo={backTo} designFiles={designFiles} /> : <SaleDetail order={order} pay={pay} />
+  return sheet ? <TechnicalSheet order={order} backTo={backTo} embroidery={embroidery} /> : <SaleDetail order={order} pay={pay} />
 }
 
 export function OrderPage({ sheet = false, canSell, ...props }: DataProps & { sheet?: boolean; canSell: boolean }) {
