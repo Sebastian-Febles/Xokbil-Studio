@@ -43,6 +43,25 @@ export function useDstDesign(path: string | undefined, load: ((path: string) => 
   return loaded && loaded.path === path ? loaded.design : undefined
 }
 
+/** Descarga y decodifica varios archivos DST y los guarda por ruta en memoria mientras dura la vista. */
+export function useDstDesigns(paths: readonly string[], load: ((path: string) => Promise<DstDesign>) | undefined) {
+  const [loaded, setLoaded] = useState<Record<string, DstDesign>>({})
+  const key = [...new Set(paths.filter(Boolean))].sort().join('|')
+  useEffect(() => {
+    if (!key || !load) return
+    let active = true
+    const missing = key.split('|').filter((path) => !(path in loaded))
+    if (!missing.length) return
+    for (const path of missing) {
+      load(path).then((design) => {
+        if (active) setLoaded((current) => current[path] ? current : { ...current, [path]: design })
+      }).catch(() => undefined)
+    }
+    return () => { active = false }
+  }, [key, load, loaded])
+  return loaded
+}
+
 /** Descarga y dibuja el DST de `path`. Mientras carga o si falla, muestra un mensaje breve en lugar del dibujo. */
 export function DstPreview({ path, load, colors, label }: {
   path: string; load: (path: string) => Promise<DstDesign>; colors?: readonly (string | undefined)[]; label: string

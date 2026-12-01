@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { DstDesign } from '../../domain/dst'
-import type { Order } from '../../domain/orders'
+import { embroideryZoneLabels, type Order, type SheetEmbroideryItem } from '../../domain/orders'
 import { DstPreview } from '../../ui/DstPreview'
 import { threadTone } from '../../ui/garmentShape'
 import { matchesSearch, money } from '../../lib/format'
@@ -11,6 +11,40 @@ import { threadLabel } from './orderData'
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 const day = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })
 const stitches = new Intl.NumberFormat('es-MX')
+
+export function EmbroideryZonesTable({ embroideries }: { embroideries: readonly SheetEmbroideryItem[] }) {
+  return <div className="table-wrap">
+    <table className="embroidery-table">
+      <thead>
+        <tr>
+          <th scope="col">Zona</th>
+          <th scope="col">Diseño</th>
+          <th scope="col">Hilos por bloque</th>
+          <th scope="col">Rep.</th>
+          <th scope="col">Reflejado</th>
+          <th scope="col">Puntadas totales</th>
+        </tr>
+      </thead>
+      <tbody>
+        {embroideries.map((item) => <tr key={item.zone}>
+          <td>{embroideryZoneLabels[item.zone]}</td>
+          <td>{item.design}</td>
+          <td>
+            <ol className="thread-blocks">
+              {item.threads.map((block) => <li key={block.block}>
+                <span className="thread-swatch" style={{ background: threadTone(block.name).fill }} aria-hidden="true" />
+                B{block.block}: {threadLabel(block.name, block.code)}
+              </li>)}
+            </ol>
+          </td>
+          <td className="numeric-cell">{item.repeat}</td>
+          <td>{item.mirror ? 'Sí' : 'No'}</td>
+          <td className="numeric-cell">{item.designStitches !== undefined ? stitches.format(item.designStitches * item.repeat) : '—'}</td>
+        </tr>)}
+      </tbody>
+    </table>
+  </div>
+}
 
 const balanceFilters = [
   { value: '', label: 'Todos' },
@@ -132,6 +166,7 @@ export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string
       </section>
       <section className="card workflow-card" aria-labelledby="sale-config">
         <h2 id="sale-config">Prenda aprobada</h2><strong>{order.garment}</strong><p>{order.specs}</p>
+        {order.sheet?.embroideries?.length ? <EmbroideryZonesTable embroideries={order.sheet.embroideries} /> : null}
         {(order.sheet || (sale && pay)) && <Link className="button" to={`/fichas/${order.id}`}><Icon name="orders" />Abrir ficha técnica</Link>}
       </section>
     </div>
@@ -174,7 +209,9 @@ export function TechnicalSheet({ order, backTo, embroidery }: { order: Order; ba
         <p className="hint">Metraje pendiente de validar con patronaje.</p>
       </section>
       <section className="card workflow-card" aria-labelledby="embroidery-sheet"><h2 id="embroidery-sheet">Orden de bordado</h2>
-        {design ? <><dl className="specs">
+        {order.sheet?.embroideries?.length
+          ? <EmbroideryZonesTable embroideries={order.sheet.embroideries} />
+          : design ? <><dl className="specs">
           <dt>Diseño</dt><dd>{design}</dd>
           <dt>Ubicación</dt><dd>{draft.placement}</dd>
           {threadBlocks?.length

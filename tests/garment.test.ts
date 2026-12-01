@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { garments, pockets, sleeves } from '../src/domain/orders.ts'
 import {
-  drawingNumber, dstPlacement, fabricTone, garmentUnitsPerCm, garmentShape, motifKind, motifSpot, pleatPositions, pocketLayout, sleeveShape, threadTone,
+  collarPieces, drawingNumber, dstPlacement, embroideryZones, fabricTone, garmentUnitsPerCm, garmentShape, motifKind,
+  motifSpot, pleatPositions, pocketLayout, sleeveShape, stripRepeats, threadTone, zoneArea,
 } from '../src/ui/garmentShape.ts'
 
 test('cada manga del configurador tiene su largo y la larga es la de respaldo', () => {
@@ -35,11 +36,14 @@ test('el color de la tela sale del nombre y el lino lleva textura', () => {
   assert.equal(fabricTone('Algodón blanco').linen, false)
   assert.notEqual(fabricTone('Algodón blanco').fill, fabricTone('Lino natural').fill)
   assert.deepEqual(fabricTone('Popelina'), fabricTone(), 'una tela desconocida usa el color crema')
+  assert.equal(fabricTone('Lino personalizado', '#AABBCC').fill, '#AABBCC')
+  assert.equal(fabricTone('Lino personalizado', '#AABBCC').linen, true)
 })
 
 test('el hilo da color al bordado y el diseño elige su figura', () => {
   assert.notEqual(threadTone('Azul').fill, threadTone('Verde').fill)
   assert.notEqual(threadTone('Marfil').fill, threadTone('Azul').fill)
+  assert.equal(threadTone('Hilo personalizado', '#1144AA').fill, '#1144AA')
   assert.equal(motifKind('Greca geométrica'), 'greca')
   assert.equal(motifKind('Colibrí'), 'colibri')
   assert.equal(motifKind('Flor de mayo'), 'flor')
@@ -90,4 +94,70 @@ test('el DST se coloca a su tamaño real sobre la guayabera', () => {
   assert.ok(mirrored && Math.abs(mirrored.x + mirrored.width - 140) < 1e-9, 'la tira derecha queda del otro lado de la botonadura')
   const back = dstPlacement({ widthMm: 46, heightMm: 850.6 }, 'back', true)
   assert.ok(back && Math.abs(back.x + back.width / 2 - 150) < 1e-9 && back.y === 92, 'en la espalda va centrada bajo el canesú')
+})
+
+const front = { garment: 'Guayabera tradicional', collar: 'Camisero', sleeve: 'Larga', pockets: 'Cuatro bolsas' }
+
+test('las pecheras corren a ambos lados de la botonadura desde el canesú hasta el bajo', () => {
+  const [left] = zoneArea('front-left-strip', front, false)!
+  const [right] = zoneArea('front-right-strip', front, false)!
+  assert.ok(left.x > 150 && right.x + right.width < 150)
+  assert.equal(left.x + right.x + right.width, 300)
+  assert.equal(left.height, right.height)
+  assert.equal(left.horizontal, false)
+  assert.equal(right.mirrorOf, 'front-left-strip')
+  assert.ok(left.y >= 70 && left.y <= 80)
+  assert.ok(left.y + left.height >= garmentShape(front.garment, false).hemSide - 7)
+  assert.equal(zoneArea('front-left-strip', front, true), undefined)
+})
+
+test('el cuello, los puños y el canesú reciben motivos horizontales en las caras visibles', () => {
+  for (const back of [true, false]) {
+    const [collar] = zoneArea('collar', front, back)!
+    assert.equal(collar.horizontal, true)
+    const [left, right] = zoneArea('cuffs', front, back)!
+    assert.equal(left.horizontal, true)
+    assert.equal(right.horizontal, true)
+    assert.equal(left.x + right.x + right.width, 300)
+    assert.ok(zoneArea('cuffs', { ...front, sleeve: 'Corta' }, back)![0].y < left.y - 100)
+  }
+  assert.equal(zoneArea('back-yoke', front, false), undefined)
+  assert.equal(zoneArea('back-yoke', front, true)![0].horizontal, true)
+  assert.equal(zoneArea('back-center', front, false), undefined)
+  assert.equal(zoneArea('back-center', front, true)![0].horizontal, false)
+})
+
+test('cada bolsa tiene zona propia y una prenda sin bolsas devuelve una lista vacía', () => {
+  assert.equal(zoneArea('pockets', front, false)?.length, 4)
+  assert.equal(zoneArea('pockets', { ...front, pockets: 'Dos bolsas' }, false)?.length, 2)
+  assert.deepEqual(zoneArea('pockets', { ...front, pockets: 'Sin bolsas' }, false), [])
+  assert.equal(zoneArea('pockets', front, true), undefined)
+  assert.equal(zoneArea('chest-left', front, true), undefined)
+  assert.equal(zoneArea('chest-right', front, true), undefined)
+})
+
+test('las zonas visibles están dentro de la cuadrícula original en todas las variantes', () => {
+  for (const garment of garments) for (const sleeve of sleeves) for (const back of [false, true]) {
+    for (const zone of embroideryZones) {
+      for (const area of zoneArea(zone, { ...front, garment, sleeve }, back) ?? []) {
+        assert.ok(area.x >= 0 && area.y >= 0 && area.width > 0 && area.height > 0)
+        assert.ok(area.x + area.width <= 300 && area.y + area.height <= 300)
+      }
+    }
+  }
+})
+
+test('los cuellos se distinguen y la filipina conserva el Mao aunque llegue un cuello anterior', () => {
+  assert.notDeepEqual(collarPieces(front.garment, 'Camisero', false), collarPieces(front.garment, 'Francés', false))
+  assert.equal(collarPieces(front.garment, 'Mao', false).length, 1)
+  assert.deepEqual(collarPieces('Filipina', 'Camisero', false), collarPieces('Filipina', 'Mao', false))
+})
+
+test('las repeticiones usan diseños completos y se limitan entre uno y veinte', () => {
+  assert.equal(stripRepeats(179, 42), 4)
+  assert.equal(stripRepeats(42, 42), 1)
+  assert.equal(stripRepeats(10, 42), 1)
+  assert.equal(stripRepeats(500, 4), 20)
+  for (const invalid of [0, -1, NaN, Infinity]) assert.equal(stripRepeats(120, invalid), 1)
+  assert.equal(stripRepeats(NaN, 4), 1)
 })

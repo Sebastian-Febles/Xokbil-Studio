@@ -21,7 +21,12 @@ async function loadConfigurator(client: DataProps['client'], workshop: string, s
   const images = await signEmbroideryImages(client, catalog.embroideries.flatMap(({ referencePath }) =>
     referencePath ? [referencePath] : [])).catch((): Record<string, string> => ({}))
   const embroideries = catalog.embroideries.map((item) => ({
-    ...item, imageUrl: item.referencePath && images[item.referencePath], blocks: item.dstInfo?.blocks,
+    ...item,
+    imageUrl: item.referencePath && images[item.referencePath],
+    blocks: item.dstInfo?.blocks,
+    stitches: item.dstInfo?.stitches,
+    widthMm: item.dstInfo?.widthMm,
+    heightMm: item.dstInfo?.heightMm,
   }))
   const presets = templates.data.map((item) => [item.name, toDraft({
     ...item.configuration, fabricId: item.fabric_id ?? catalog.fabrics[0]?.id,

@@ -8,15 +8,45 @@ export const sleeves = ['Larga', 'Corta', 'Tres cuartos'] as const
 export const pockets = ['Sin bolsas', 'Dos bolsas', 'Cuatro bolsas'] as const
 export const placements = ['Pecho izquierdo', 'Pecho derecho', 'Espalda'] as const
 
+export const embroideryZones = [
+  'front-left-strip', 'front-right-strip', 'chest-left', 'chest-right',
+  'collar', 'cuffs', 'pockets', 'back-yoke', 'back-center',
+] as const
+export type EmbroideryZone = (typeof embroideryZones)[number]
+
+export const embroideryZoneLabels: Record<EmbroideryZone, string> = {
+  'front-left-strip': 'Pechera izquierda',
+  'front-right-strip': 'Pechera derecha',
+  'chest-left': 'Pecho izquierdo',
+  'chest-right': 'Pecho derecho',
+  collar: 'Cuello',
+  cuffs: 'Puños',
+  pockets: 'Bolsas',
+  'back-yoke': 'Canesú de espalda',
+  'back-center': 'Centro de espalda',
+}
+
+export const maxGarmentEmbroideries = 6
+
+export type DraftEmbroidery = {
+  zone: EmbroideryZone
+  designId: string
+  threadIds: string[]
+  repeat: string
+  mirror: boolean
+}
+
 type CatalogEntry = { id: string; name: string }
 export type OrderCatalog = {
-  fabrics: readonly (CatalogEntry & { meters?: number })[]
+  fabrics: readonly (CatalogEntry & { meters?: number; colorHex?: string; costPerMeterCents?: number })[]
   /**
    * `imageUrl` es la URL firmada de la imagen de referencia. `blocks` es el número de bloques de color del DST
    * y `dstPath` la ruta del archivo para dibujarlo; faltan si el bordado aún no tiene DST.
    */
-  embroideries: readonly (CatalogEntry & { imageUrl?: string; blocks?: number; dstPath?: string })[]
-  threads: readonly CatalogEntry[]
+  embroideries: readonly (CatalogEntry & {
+    imageUrl?: string; blocks?: number; dstPath?: string; stitches?: number; widthMm?: number; heightMm?: number
+  })[]
+  threads: readonly (CatalogEntry & { code?: string; colorHex?: string })[]
 }
 
 export type Draft = {
@@ -33,10 +63,12 @@ export type Draft = {
   pleatGap: string
   designId: string
   placement: string
-  /** Hilo del bloque 1 del bordado. */
+  /** Hilo del bloque 1 del bordado (formato anterior de una zona). */
   threadId: string
   /** Hilos de los bloques 2 en adelante, separados por comas, en el orden en que la máquina se detiene. */
   blockThreadIds: string
+  /** Bordados por zona (hasta 6). Cuando está presente, reemplaza designId/threadId/placement. */
+  embroideries?: DraftEmbroidery[]
 }
 
 /** Prenda en blanco. La tela y el hilo se eligen del catálogo del taller. */
@@ -54,7 +86,38 @@ export function groupWidth(count: number, width: number, gap: number) {
   return count * width + Math.max(0, count - 1) * gap
 }
 
-type Issue = { field: keyof Draft; message: string }
+/** Hilos de los bloques 2 en adelante. Las posiciones sin elegir quedan como cadena vacía. */
+export function blockThreads(draft: Pick<Draft, 'blockThreadIds'>) {
+  return draft.blockThreadIds ? draft.blockThreadIds.split(',') : []
+}
+
+/** Cambia el hilo de un bloque (2 en adelante) y devuelve el nuevo valor de `blockThreadIds`. */
+export function setBlockThread(draft: Pick<Draft, 'blockThreadIds'>, block: number, threadId: string) {
+  const threads = blockThreads(draft)
+  while (threads.length < block - 1) threads.push('')
+  threads[block - 2] = threadId
+  return threads.join(',')
+}
+
+/** Convierte un borrador con el formato anterior (`designId`) a una lista de bordados por zona. */
+export function draftEmbroideries(draft: Pick<Draft, 'embroideries' | 'designId' | 'threadId' | 'blockThreadIds' | 'placement'>):
+  DraftEmbroidery[] {
+  if (draft.embroideries !== undefined) return draft.embroideries
+  if (!draft.designId) return []
+  const zone: EmbroideryZone = draft.placement === 'Espalda'
+    ? 'back-center'
+    : draft.placement === 'Pecho derecho' ? 'chest-right' : 'chest-left'
+  const extra = blockThreads(draft)
+  return [{
+    zone,
+    designId: draft.designId,
+    threadIds: [draft.threadId, ...extra].filter((_, index) => index === 0 || extra[index - 1] !== undefined),
+    repeat: '1',
+    mirror: false,
+  }]
+}
+
+type Issue = { field: keyof Draft; message: string; index?: number }
 
 export function validateStep(draft: Draft, step: number, catalog: OrderCatalog): Issue | undefined {
   if (step === 0) {
@@ -88,34 +151,67 @@ export function validateStep(draft: Draft, step: number, catalog: OrderCatalog):
       }
     }
   }
-  if (step === 2 && draft.designId) {
-    if (!catalog.embroideries.some(({ id }) => id === draft.designId)) {
-      return { field: 'designId', message: 'Selecciona un diseño del catálogo.' }
+  if (step === 2) {
+    if (draft.embroideries !== undefined) {
+      if (draft.embroideries.length > maxGarmentEmbroideries) {
+        return { field: 'embroideries', message: `La prenda admite hasta ${maxGarmentEmbroideries} bordados.` }
+      }
+      const usedZones = new Set<string>()
+      for (let index = 0; index < draft.embroideries.length; index += 1) {
+        const item = draft.embroideries[index]
+        if (!embroideryZones.includes(item.zone)) {
+          return { field: 'embroideries', index, message: 'Selecciona una zona de bordado válida.' }
+        }
+        if (usedZones.has(item.zone)) {
+          return { field: 'embroideries', index, message: `La zona ${embroideryZoneLabels[item.zone]} está repetida.` }
+        }
+        usedZones.add(item.zone)
+        if (item.zone === 'pockets' && draft.pockets === 'Sin bolsas') {
+          return { field: 'embroideries', index, message: 'Para bordar bolsas, elige una prenda con bolsas en el paso anterior.' }
+        }
+        const design = catalog.embroideries.find(({ id }) => id === item.designId)
+        if (!design) {
+          return { field: 'embroideries', index, message: `Selecciona un diseño del catálogo en ${embroideryZoneLabels[item.zone]}.` }
+        }
+        const repeatText = item.repeat.trim()
+        const repeat = Number(repeatText)
+        if (!/^\d+$/.test(repeatText) || repeat < 1 || repeat > 20) {
+          return { field: 'embroideries', index, message: `Ingresa entre 1 y 20 repeticiones en ${embroideryZoneLabels[item.zone]}.` }
+        }
+        const blocks = design.blocks ?? 1
+        if (item.threadIds.length !== blocks) {
+          return {
+            field: 'embroideries', index,
+            message: `Elige ${blocks === 1 ? 'un hilo' : `los ${blocks} hilos`} para ${embroideryZoneLabels[item.zone]}.`,
+          }
+        }
+        for (let block = 0; block < blocks; block += 1) {
+          if (!catalog.threads.some(({ id }) => id === item.threadIds[block])) {
+            return {
+              field: 'embroideries', index,
+              message: `Elige el hilo del bloque ${block + 1} en ${embroideryZoneLabels[item.zone]}.`,
+            }
+          }
+        }
+      }
+      return undefined
     }
-    if (!catalog.threads.some(({ id }) => id === draft.threadId)) {
-      return { field: 'threadId', message: 'Selecciona un hilo del catálogo.' }
-    }
-    const blocks = catalog.embroideries.find(({ id }) => id === draft.designId)?.blocks ?? 1
-    const extra = blockThreads(draft)
-    for (let block = 2; block <= blocks; block += 1) {
-      if (!catalog.threads.some(({ id }) => id === extra[block - 2])) {
-        return { field: 'blockThreadIds', message: `Elige el hilo del bloque ${block}.` }
+    if (draft.designId) {
+      if (!catalog.embroideries.some(({ id }) => id === draft.designId)) {
+        return { field: 'designId', message: 'Selecciona un diseño del catálogo.' }
+      }
+      if (!catalog.threads.some(({ id }) => id === draft.threadId)) {
+        return { field: 'threadId', message: 'Selecciona un hilo del catálogo.' }
+      }
+      const blocks = catalog.embroideries.find(({ id }) => id === draft.designId)?.blocks ?? 1
+      const extra = blockThreads(draft)
+      for (let block = 2; block <= blocks; block += 1) {
+        if (!catalog.threads.some(({ id }) => id === extra[block - 2])) {
+          return { field: 'blockThreadIds', message: `Elige el hilo del bloque ${block}.` }
+        }
       }
     }
   }
-}
-
-/** Hilos de los bloques 2 en adelante. Las posiciones sin elegir quedan como cadena vacía. */
-export function blockThreads(draft: Pick<Draft, 'blockThreadIds'>) {
-  return draft.blockThreadIds ? draft.blockThreadIds.split(',') : []
-}
-
-/** Cambia el hilo de un bloque (2 en adelante) y devuelve el nuevo valor de `blockThreadIds`. */
-export function setBlockThread(draft: Pick<Draft, 'blockThreadIds'>, block: number, threadId: string) {
-  const threads = blockThreads(draft)
-  while (threads.length < block - 1) threads.push('')
-  threads[block - 2] = threadId
-  return threads.join(',')
 }
 
 export const stages = ['Pendiente', 'En corte', 'En bordado', 'En armado', 'Listo para entrega', 'Entregado'] as const
@@ -140,9 +236,18 @@ export type Payment = { cents: number; at: string; kind: 'Anticipo' | 'Abono' }
 export type Sale = { draft: Draft; totalCents: number; payments: Payment[]; approvedAt: string }
 /** Hilo aprobado para un bloque de color del DST, con la clave del catálogo al momento de aprobar. */
 export type ThreadBlock = { block: number; name: string; code?: string }
+/** Bordado aprobado en una zona específica de la prenda. */
+export type SheetEmbroideryItem = {
+  zone: EmbroideryZone
+  design: string
+  designStitches?: number
+  repeat: number
+  mirror: boolean
+  threads: ThreadBlock[]
+}
 export type Sheet = {
   draft: Draft; approvedAt: string; revision: number; fabric: string; design?: string; thread?: string
-  threadBlocks?: ThreadBlock[]; designStitches?: number
+  threadBlocks?: ThreadBlock[]; designStitches?: number; embroideries?: SheetEmbroideryItem[]
 }
 
 export function parseCents(input: string) {

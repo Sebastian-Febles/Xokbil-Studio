@@ -8,8 +8,8 @@ import type { EmbroideryFileKind } from '../../domain/embroideryFiles'
 import { Inventory, type InventoryResult, type InventoryUpdate } from './Inventory'
 import { downloadDst, loadDst, signEmbroideryImages, uploadEmbroideryFile } from './embroideryStorage'
 import {
-  correctStock, findInventoryItem, inventoryColumns, inventoryTables, loadAdjustments, loadInventory, stockColumns,
-  toInventoryItem, type InventoryRow,
+  correctStock, findInventoryItem, inventoryColumns, inventoryTables, loadAdjustments, loadInventory, setMaterialColor,
+  stockColumns, toInventoryItem, type InventoryRow, type StockKind,
 } from './inventoryData'
 
 const permissionMessage = 'Tu cuenta no tiene permiso para modificar el inventario de este taller.'
@@ -107,6 +107,19 @@ export function InventoryPage({ client, workshop, canEdit }: DataProps & { canEd
     return result
   }
 
+  async function setColor(kind: StockKind, item: InventoryItem, colorHex: string | null): Promise<InventoryResult> {
+    try {
+      await setMaterialColor(client, workshop, kind, item.id, colorHex)
+      const updated: InventoryItem = { ...item, colorHex: colorHex ? colorHex.toUpperCase() : undefined }
+      store(kind, updated)
+      return { item: updated }
+    } catch (failure) {
+      const reason = businessError(failure)
+      if (reason) return { message: reason }
+      return { message: 'No pudimos guardar el color. Revisa tu conexión e intenta de nuevo.' }
+    }
+  }
+
   const loadDesign = useCallback((path: string) => loadDst(client, path), [client])
   const files = {
     images, download: (item: InventoryItem) => downloadDst(client, item), loadDst: loadDesign,
@@ -115,6 +128,6 @@ export function InventoryPage({ client, workshop, canEdit }: DataProps & { canEd
 
   const history = useCallback((item: InventoryItem) => loadAdjustments(client, workshop, item.id), [client, workshop])
 
-  return data ? <Inventory catalog={data} editor={canEdit ? { add, update, history } : undefined} files={files} />
+  return data ? <Inventory catalog={data} editor={canEdit ? { add, update, history, setColor } : undefined} files={files} />
     : <LoadingData title="Inventario y catálogos" failed={failed} retry={retry} />
 }

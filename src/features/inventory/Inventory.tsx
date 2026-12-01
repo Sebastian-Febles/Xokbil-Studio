@@ -7,6 +7,7 @@ import {
   parseInventoryFields, type AdjustmentReason, type InventoryAdjustment, type InventoryCatalog, type InventoryFields, type InventoryIssue, type InventoryItem, type InventoryKind, type InventoryStockFilter,
 } from '../../domain/inventory'
 import { matchesSearch } from '../../lib/format'
+import { fabricTone, threadTone } from '../../ui/garmentShape'
 import { Icon, type IconName } from '../../ui/visuals'
 
 const categories = [
@@ -31,6 +32,9 @@ export type InventoryEditor = {
     InventoryResult | Promise<InventoryResult>
   /** Últimas correcciones de existencia de una tela o un hilo. */
   history?: (item: InventoryItem) => Promise<InventoryAdjustment[]>
+  /** Cambia el color hexadecimal de una tela o un hilo. */
+  setColor?: (kind: 'fabrics' | 'threads', item: InventoryItem, colorHex: string | null) =>
+    InventoryResult | Promise<InventoryResult>
 }
 
 const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
@@ -214,6 +218,25 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
   }
 
   const imageOf = (item: InventoryItem) => item.referencePath ? files?.images[item.referencePath] : undefined
+  const colorOf = (item: InventoryItem) =>
+    kind === 'fabrics' ? fabricTone(item.name, item.colorHex).fill
+      : kind === 'threads' ? threadTone(item.name, item.colorHex).fill : undefined
+
+  async function pickColor(item: InventoryItem, colorHex: string) {
+    if (!editor?.setColor || kind === 'embroideries' || saving) return
+    setSaving(true)
+    setProblem(undefined)
+    setNotice('')
+    try {
+      const result = await editor.setColor(kind, item, colorHex)
+      if ('message' in result) setProblem({ field: 'form', message: result.message })
+      else setNotice(`Color de ${result.item.name} guardado (${result.item.colorHex}).`)
+    } catch {
+      setProblem({ field: 'form', message: 'No pudimos guardar el color. Revisa tu conexión e intenta de nuevo.' })
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const filesPanel = (item: InventoryItem) => {
     const image = imageOf(item)
@@ -330,6 +353,7 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
         </div>}
       </div>
       <p role="status" className="hint">{notice}</p>
+      {!editing && problem?.field === 'form' && <p className="field-error" role="alert">{problem.message}</p>}
       {visible.length
         ? <ul className="record-list">
           {visible.map((item) => <li key={item.id}>
@@ -337,7 +361,19 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
               {imageOf(item)
                 ? <img className="design-thumb" src={imageOf(item)} alt="" loading="lazy" decoding="async" />
                 : <span className="icon-tile"><Icon name={category.icon} /></span>}
-              <span className="inventory-name"><strong>{item.name}</strong><span className="inventory-code">Clave {item.code}</span></span>
+              <span className="inventory-name">
+                <strong>{item.name}</strong>
+                <span className="inventory-code">
+                  Clave {item.code}
+                  {kind !== 'embroideries' && <> · <span className="material-swatch" style={{ background: colorOf(item) }} aria-hidden="true" /> {item.colorHex ?? 'Color automático'}</>}
+                </span>
+              </span>
+              {kind !== 'embroideries' && editor?.setColor && <label className="color-picker-field">
+                <span className="sr-only">Color de {item.name}</span>
+                <input type="color" value={colorOf(item) ?? '#ffffff'} disabled={saving}
+                  aria-label={`Color de ${item.name}`}
+                  onChange={(event) => void pickColor(item, event.target.value)} />
+              </label>}
               {stockTag(kind, item)}
               {kind === 'embroideries' && files && <span className={item.dstPath ? 'tag' : 'tag tag-empty'}>
                 {!item.dstPath ? 'Sin DST'

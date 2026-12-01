@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { blankDraft, blockThreads, parseCents, placements, pockets, type Draft, type Order, type Payment, type Sheet, type Stage } from '../../domain/orders.ts'
+import {
+  blankDraft, blockThreads, embroideryZones, parseCents, placements, pockets,
+  type Draft, type DraftEmbroidery, type EmbroideryZone, type Order, type Payment, type Sheet, type SheetEmbroideryItem, type Stage,
+} from '../../domain/orders.ts'
 
 const stageNames: Record<string, Stage> = {
   pending: 'Pendiente', cutting: 'En corte', embroidery: 'En bordado',
@@ -8,11 +11,62 @@ const stageNames: Record<string, Stage> = {
 const pocketCounts = [0, 2, 4]
 const placementCodes = ['front-left', 'front-right', 'back']
 type Config = Record<string, unknown>
-type SnapshotBlock = { block?: unknown; threadId?: unknown; threadName?: unknown; threadCode?: unknown }
+type SnapshotBlock = { block?: unknown; threadId?: unknown; threadName?: unknown; threadCode?: unknown; name?: unknown; code?: unknown }
 
 function snapshotBlocks(config: Config): SnapshotBlock[] {
   return Array.isArray(config.threadBlocks) ? config.threadBlocks.filter((item) => item && typeof item === 'object') : []
 }
+
+function isEmbroideryZone(value: unknown): value is EmbroideryZone {
+  return typeof value === 'string' && (embroideryZones as readonly string[]).includes(value)
+}
+
+function snapshotEmbroideries(config: Config): SheetEmbroideryItem[] | undefined {
+  if (!Array.isArray(config.embroideries) || !config.embroideries.length) return undefined
+  const items: SheetEmbroideryItem[] = []
+  for (const raw of config.embroideries) {
+    if (!raw || typeof raw !== 'object') continue
+    const item = raw as Record<string, unknown>
+    if (!isEmbroideryZone(item.zone) || typeof item.design !== 'string') continue
+    const rawThreads = Array.isArray(item.threads) ? item.threads : []
+    const threads = rawThreads.flatMap((entry, index) => {
+      if (!entry || typeof entry !== 'object') return []
+      const block = entry as SnapshotBlock
+      const name = String(block.name ?? block.threadName ?? '')
+      const code = block.code ?? block.threadCode
+      return [{ block: Number(block.block ?? index + 1), name, code: code ? String(code) : undefined }]
+    })
+    items.push({
+      zone: item.zone,
+      design: item.design,
+      designStitches: typeof item.designStitches === 'number' ? item.designStitches : undefined,
+      repeat: Number(item.repeat ?? 1) || 1,
+      mirror: item.mirror === true,
+      threads,
+    })
+  }
+  return items.length ? items : undefined
+}
+
+function configDraftEmbroideries(config: Config): DraftEmbroidery[] | undefined {
+  if (!Array.isArray(config.embroideries)) return undefined
+  const items: DraftEmbroidery[] = []
+  for (const raw of config.embroideries) {
+    if (!raw || typeof raw !== 'object') continue
+    const item = raw as Record<string, unknown>
+    if (!isEmbroideryZone(item.zone) || typeof item.designId !== 'string') continue
+    const threadIds = Array.isArray(item.threadIds) ? item.threadIds.map((id) => String(id ?? '')) : []
+    items.push({
+      zone: item.zone,
+      designId: item.designId,
+      threadIds,
+      repeat: String(item.repeat ?? 1),
+      mirror: item.mirror === true,
+    })
+  }
+  return items
+}
+
 type SheetRow = { revision: number; snapshot: Config; issued_at: string }
 type ProductionRow = SheetRow & {
   folio: string
@@ -32,6 +86,7 @@ type SaleRow = {
 }
 
 export function toDraft(config: Config): Draft {
+  const embroideries = configDraftEmbroideries(config)
   return {
     garment: String(config.garment ?? blankDraft.garment),
     size: String(config.size ?? blankDraft.size),
@@ -48,6 +103,44 @@ export function toDraft(config: Config): Draft {
     placement: placements[placementCodes.indexOf(String(config.placement ?? config.embroideryPlacement))] ?? blankDraft.placement,
     threadId: String(config.threadId ?? ''),
     blockThreadIds: snapshotBlocks(config).slice(1).map(({ threadId }) => String(threadId ?? '')).join(','),
+    ...(embroideries !== undefined ? { embroideries } : {}),
+  }
+}
+
+/** Serializa una prenda del configurador al formato JSON que validan `confirm_order` y `save_workshop_quote`. */
+export function garmentPayload(draft: Draft) {
+  const base = {
+    garment: draft.garment,
+    size: draft.size,
+    quantity: Number(draft.quantity),
+    fabricId: draft.fabricId,
+    collar: draft.collar,
+    sleeve: draft.sleeve,
+    pockets: pocketCounts[pockets.indexOf(draft.pockets as (typeof pockets)[number])],
+    frontPleats: Number(draft.frontPleats),
+    backPleats: Number(draft.backPleats),
+    pleatWidthCm: Number(draft.pleatWidth),
+    pleatGapCm: Number(draft.pleatGap),
+  }
+  if (draft.embroideries !== undefined) {
+    return {
+      ...base,
+      embroideries: draft.embroideries.map((item) => ({
+        zone: item.zone,
+        designId: item.designId,
+        threadIds: [...item.threadIds],
+        repeat: Number(item.repeat),
+        mirror: item.mirror,
+      })),
+    }
+  }
+  return {
+    ...base,
+    designId: draft.designId || null,
+    threadId: draft.designId ? draft.threadId : null,
+    placement: draft.designId ? placementCodes[placements.indexOf(draft.placement as (typeof placements)[number])] : null,
+    // Un hilo por bloque de color, solo si el diseño tiene más de un bloque. El primero es el hilo del pedido.
+    ...(draft.designId && blockThreads(draft).length ? { threadIds: [draft.threadId, ...blockThreads(draft)] } : {}),
   }
 }
 
@@ -69,16 +162,7 @@ export function orderConfirmation(workshop: string, customer: string, draft: Dra
     p_customer: customer,
     p_unit_cents: unitCents,
     p_deposit_cents: depositCents,
-    p_garment: {
-      garment: draft.garment, size: draft.size, quantity: Number(draft.quantity), fabricId: draft.fabricId,
-      collar: draft.collar, sleeve: draft.sleeve, pockets: pocketCounts[pockets.indexOf(draft.pockets as (typeof pockets)[number])],
-      frontPleats: Number(draft.frontPleats), backPleats: Number(draft.backPleats),
-      pleatWidthCm: Number(draft.pleatWidth), pleatGapCm: Number(draft.pleatGap),
-      designId: draft.designId || null, threadId: draft.designId ? draft.threadId : null,
-      placement: draft.designId ? placementCodes[placements.indexOf(draft.placement as (typeof placements)[number])] : null,
-      // Un hilo por bloque de color, solo si el diseño tiene más de un bloque. El primero es el hilo del pedido.
-      ...(draft.designId && blockThreads(draft).length ? { threadIds: [draft.threadId, ...blockThreads(draft)] } : {}),
-    },
+    p_garment: garmentPayload(draft),
   }
 }
 
@@ -92,13 +176,17 @@ function toSheet({ revision, snapshot, issued_at }: SheetRow): Sheet {
       code: item.threadCode ? String(item.threadCode) : undefined,
     })) : undefined,
     designStitches: typeof snapshot.designStitches === 'number' ? snapshot.designStitches : undefined,
+    embroideries: snapshotEmbroideries(snapshot),
   }
 }
 
 function sheetSummary(sheet: Sheet) {
+  const embroideryNote = sheet.embroideries?.length
+    ? [...new Set(sheet.embroideries.map(({ design }) => design))].join(' · ')
+    : sheet.design
   return {
     garment: `${sheet.draft.garment} · ${sheet.draft.quantity} pieza(s)`,
-    specs: [`Talla ${sheet.draft.size}`, sheet.fabric, sheet.design].filter(Boolean).join(' · '),
+    specs: [`Talla ${sheet.draft.size}`, sheet.fabric, embroideryNote].filter(Boolean).join(' · '),
   }
 }
 
