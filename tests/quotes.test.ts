@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { blankDraft } from '../src/domain/orders.ts'
+import { blankDraft, zonePieces } from '../src/domain/orders.ts'
 import {
   adjustSuggestedPrice, parsePriceListForm, parseProspect, quoteStatus, suggestPrice, whatsappQuoteUrl,
   type PriceList,
@@ -108,4 +108,27 @@ test('prospectos, lista de precios y enlace de WhatsApp validan entradas', () =>
     baseGuayabera: '400', baseGuayamisa: '350', baseFilipina: '370',
     longSleeve: '50', perPleat: '5', perPocket: '10', perThousandStitches: '10', marginPercent: '350',
   }), true)
+})
+
+test('el bordado de puños y bolsas cuenta cada pieza bordada', () => {
+  const draft = {
+    ...blankDraft, size: '40', sleeve: 'Corta', pockets: 'Cuatro bolsas', frontPleats: '0', backPleats: '0', fabricId: 'lino-1',
+  }
+  const price = (zone: string) => suggestPrice(
+    { ...draft, embroideries: [{ designId: 'motivo', repeat: '1', zone }] },
+    { ...list, margin_percent: 0 },
+    { id: 'lino-1', cost_per_meter_cents: 0 },
+    [{ id: 'motivo', stitch_count: 10000 }],
+  ).breakdown.find(({ concepto }) => concepto === 'Bordado')?.centavos
+  assert.equal(price('collar'), 10000)
+  assert.equal(price('cuffs'), 20000)
+  assert.equal(price('pockets'), 40000)
+})
+
+test('zonePieces cuenta dos puños y las bolsas de la prenda', () => {
+  assert.equal(zonePieces('cuffs', 'Sin bolsas'), 2)
+  assert.equal(zonePieces('pockets', 'Dos bolsas'), 2)
+  assert.equal(zonePieces('pockets', 'Cuatro bolsas'), 4)
+  assert.equal(zonePieces('pockets', 'Sin bolsas'), 0)
+  assert.equal(zonePieces('front-left-strip', 'Cuatro bolsas'), 1)
 })

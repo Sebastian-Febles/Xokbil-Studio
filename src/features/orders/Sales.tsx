@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { DstDesign } from '../../domain/dst'
-import { embroideryZoneLabels, type Order, type SheetEmbroideryItem } from '../../domain/orders'
+import { embroideryZoneLabels, zonePieces, type Order, type SheetEmbroideryItem } from '../../domain/orders'
 import { quoteStatus, quoteStatusLabels, type DisplayQuoteStatus, type QuoteRecord } from '../../domain/quotes'
 import { DstPreview } from '../../ui/DstPreview'
 import { threadTone } from '../../ui/garmentShape'
@@ -13,7 +13,11 @@ const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 
 const day = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })
 const stitches = new Intl.NumberFormat('es-MX')
 
-export function EmbroideryZonesTable({ embroideries }: { embroideries: readonly SheetEmbroideryItem[] }) {
+export function EmbroideryZonesTable({ embroideries, pockets }: {
+  embroideries: readonly SheetEmbroideryItem[]
+  /** Bolsas de la prenda, para contar cuántas se bordan en la zona Bolsas. */
+  pockets?: string
+}) {
   return <div className="table-wrap">
     <table className="embroidery-table">
       <thead>
@@ -40,7 +44,8 @@ export function EmbroideryZonesTable({ embroideries }: { embroideries: readonly 
           </td>
           <td className="numeric-cell">{item.repeat}</td>
           <td>{item.mirror ? 'Sí' : 'No'}</td>
-          <td className="numeric-cell">{item.designStitches !== undefined ? stitches.format(item.designStitches * item.repeat) : '—'}</td>
+          <td className="numeric-cell">{item.designStitches !== undefined
+            ? stitches.format(item.designStitches * item.repeat * zonePieces(item.zone, pockets)) : '—'}</td>
         </tr>)}
       </tbody>
     </table>
@@ -238,7 +243,7 @@ export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string
       </section>
       <section className="card workflow-card" aria-labelledby="sale-config">
         <h2 id="sale-config">Prenda aprobada</h2><strong>{order.garment}</strong><p>{order.specs}</p>
-        {order.sheet?.embroideries?.length ? <EmbroideryZonesTable embroideries={order.sheet.embroideries} /> : null}
+        {order.sheet?.embroideries?.length ? <EmbroideryZonesTable embroideries={order.sheet.embroideries} pockets={order.sheet.draft.pockets} /> : null}
         {(order.sheet || (sale && pay)) && <Link className="button" to={`/fichas/${order.id}`}><Icon name="orders" />Abrir ficha técnica</Link>}
       </section>
     </div>
@@ -282,7 +287,7 @@ export function TechnicalSheet({ order, backTo, embroidery }: { order: Order; ba
       </section>
       <section className="card workflow-card" aria-labelledby="embroidery-sheet"><h2 id="embroidery-sheet">Orden de bordado</h2>
         {order.sheet?.embroideries?.length
-          ? <EmbroideryZonesTable embroideries={order.sheet.embroideries} />
+          ? <EmbroideryZonesTable embroideries={order.sheet.embroideries} pockets={order.sheet.draft.pockets} />
           : design ? <><dl className="specs">
           <dt>Diseño</dt><dd>{design}</dd>
           <dt>Ubicación</dt><dd>{draft.placement}</dd>

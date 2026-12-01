@@ -1,5 +1,5 @@
 // Reglas puras de cotizaciones, lista de precios y vigencia (zona horaria America/Merida).
-import { garments, parseCents, pockets, sleeves, type Draft } from './orders.ts'
+import { garments, parseCents, pockets, sleeves, zonePieces, type Draft } from './orders.ts'
 
 export type PriceList = {
   base_guayabera_cents: number
@@ -13,7 +13,7 @@ export type PriceList = {
 }
 
 export type PriceDraft = Pick<Draft, 'garment' | 'size' | 'sleeve' | 'pockets' | 'frontPleats' | 'backPleats' | 'fabricId' | 'designId'> & {
-  embroideries?: readonly { designId: string; repeat: string | number }[]
+  embroideries?: readonly { designId: string; repeat: string | number; zone?: string }[]
 }
 
 export type PriceFabric = { id: string; cost_per_meter_cents: number }
@@ -100,7 +100,7 @@ export function suggestPrice(
     if (!design) throw new RangeError('Selecciona un diseño del catálogo.')
     const repeat = count(item.repeat, 1, 20, 'las repeticiones del bordado')
     const designStitches = validInteger(design.stitch_count ?? 0, 0, 500000, 'las puntadas del diseño')
-    stitches += BigInt(designStitches) * BigInt(repeat)
+    stitches += BigInt(designStitches) * BigInt(repeat) * BigInt(zonePieces(item.zone, pocket))
   }
 
   const amounts = [

@@ -127,7 +127,7 @@ export function QuoteDetail({ quote, catalog, loadDst, onCancel }: {
         </dl>
         {tableEmbroideries.length > 0 && <>
           <h3>Bordados</h3>
-          <EmbroideryZonesTable embroideries={tableEmbroideries} />
+          <EmbroideryZonesTable embroideries={tableEmbroideries} pockets={draft.pockets} />
         </>}
       </section>
 

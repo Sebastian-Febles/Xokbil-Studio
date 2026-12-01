@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react
 import type { DstDesign } from '../../domain/dst'
 import {
   blankDraft, collars, draftEmbroideries, embroideryZoneLabels, embroideryZones, garments, maxGarmentEmbroideries,
-  parseCents, pleatGroupLimitCm, pockets, quoteOrder, sizes, sleeves, validateStep,
+  parseCents, pleatGroupLimitCm, pockets, quoteOrder, sizes, sleeves, validateStep, zonePieces,
   type Customer, type Draft, type DraftEmbroidery, type EmbroideryZone, type OrderCatalog,
 } from '../../domain/orders'
 import {
@@ -72,6 +72,9 @@ export function Configurator({
 }) {
   const defaultThreadId = catalog.threads.find(({ id }) => id === blankDraft.threadId)?.id ?? catalog.threads[0]?.id ?? ''
   const defaultDesign = catalog.embroideries[0]
+  // Para las pecheras conviene una tira con DST (mucho más alta que ancha); si no hay, cualquier diseño con DST.
+  const stripDesign = catalog.embroideries.find(({ widthMm, heightMm }) => widthMm && heightMm && heightMm > widthMm * 3)
+    ?? catalog.embroideries.find(({ dstPath }) => dstPath) ?? defaultDesign
 
   const normalizeEmbroideries = (source: Draft): DraftEmbroidery[] =>
     draftEmbroideries(source).map((item) => {
@@ -198,8 +201,8 @@ export function Configurator({
   function applyBothStrips() {
     if (!defaultDesign) return
     const source = embroideries.find(({ zone }) => zone === 'front-left-strip' || zone === 'front-right-strip') ?? embroideries[0]
-    const designId = source?.designId || defaultDesign.id
-    const design = catalog.embroideries.find(({ id }) => id === designId) ?? defaultDesign
+    const designId = source?.designId || stripDesign.id
+    const design = catalog.embroideries.find(({ id }) => id === designId) ?? stripDesign
     const threadIds = fitThreadIds(design.blocks ?? 1, source?.threadIds ?? [], defaultThreadId)
     const repeat = autoRepeat('front-left-strip', draft, design)
     const others = embroideries.filter(({ zone }) => zone !== 'front-left-strip' && zone !== 'front-right-strip')
@@ -534,7 +537,8 @@ export function Configurator({
                     </label>
                   </div>
                   {design?.stitches !== undefined && <p className="hint">
-                    {integer.format(design.stitches)} puntadas × {Math.max(1, Number(item.repeat) || 1)} = {integer.format(design.stitches * Math.max(1, Number(item.repeat) || 1))} puntadas totales.
+                    {integer.format(design.stitches)} puntadas × {Math.max(1, Number(item.repeat) || 1)}
+                    {zonePieces(item.zone, draft.pockets) !== 1 && <> × {zonePieces(item.zone, draft.pockets)} piezas</>} = {integer.format(design.stitches * Math.max(1, Number(item.repeat) || 1) * zonePieces(item.zone, draft.pockets))} puntadas totales.
                   </p>}
                   {design?.dstPath && loadDst && <details>
                     <summary>Ver dibujo DST de {design.name}</summary>

@@ -28,6 +28,13 @@ export const embroideryZoneLabels: Record<EmbroideryZone, string> = {
 
 export const maxGarmentEmbroideries = 6
 
+/** Piezas que borda la máquina en una zona: los dos puños y cada bolsa llevan su propio bordado. */
+export function zonePieces(zone: string | undefined, pocketsLabel: string | undefined) {
+  if (zone === 'cuffs') return 2
+  if (zone === 'pockets') return pocketsLabel === 'Cuatro bolsas' ? 4 : pocketsLabel === 'Dos bolsas' ? 2 : 0
+  return 1
+}
+
 export type DraftEmbroidery = {
   zone: EmbroideryZone
   designId: string
