@@ -1,7 +1,7 @@
-import logo from '../assets/xokbil-studio-logo.jpg'
+import logo from '../assets/xokbil-studio-logo.webp'
 
 export function WorkshopLogo({ decorative = false }: { decorative?: boolean }) {
   return <span className="workshop-logo">
-    <img src={logo} width={2752} height={1536} alt={decorative ? '' : 'Xokbil Studio'} />
+    <img src={logo} width={1200} height={670} alt={decorative ? '' : 'Xokbil Studio'} />
   </span>
 }
