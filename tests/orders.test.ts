@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  blankDraft, groupWidth, parseCents, quoteOrder, stageCounts, validateStep, type Draft, type Order, type OrderCatalog,
+  blankDraft, blockThreads, groupWidth, setBlockThread, parseCents, quoteOrder, stageCounts, validateStep, type Draft, type Order, type OrderCatalog,
 } from '../src/domain/orders.ts'
 import { orderConfirmation, threadLabel, toDraft } from '../src/features/orders/orderData.ts'
 
@@ -96,4 +96,32 @@ test('la ficha muestra el hilo con su clave del catálogo cuando se conoce', () 
   assert.equal(threadLabel('Azul', '  '), 'Azul')
   assert.equal(threadLabel(undefined, '1042'), 'Clave 1042')
   assert.equal(threadLabel(undefined, undefined), '')
+})
+
+test('un bordado con varios bloques de color pide un hilo para cada bloque', () => {
+  const blocks: OrderCatalog = {
+    ...catalog, embroideries: [{ id: 'meridana', name: 'Meridana', blocks: 3 }],
+    threads: [{ id: 'azul', name: 'Azul' }, { id: 'rojo', name: 'Rojo' }],
+  }
+  const draft: Draft = { ...classic, designId: 'meridana', threadId: 'azul', blockThreadIds: '' }
+  assert.deepEqual(validateStep(draft, 2, blocks), { field: 'blockThreadIds', message: 'Elige el hilo del bloque 2.' })
+  const second = { ...draft, blockThreadIds: setBlockThread(draft, 2, 'rojo') }
+  assert.equal(second.blockThreadIds, 'rojo')
+  assert.equal(validateStep(second, 2, blocks)?.message, 'Elige el hilo del bloque 3.')
+  const all = { ...second, blockThreadIds: setBlockThread(second, 3, 'azul') }
+  assert.deepEqual(blockThreads(all), ['rojo', 'azul'])
+  assert.equal(validateStep(all, 2, blocks), undefined)
+  assert.equal(validateStep({ ...all, blockThreadIds: 'rojo,otro' }, 2, blocks)?.message, 'Elige el hilo del bloque 3.')
+  assert.equal(setBlockThread({ blockThreadIds: '' }, 3, 'azul'), ',azul', 'se puede elegir el bloque 3 antes que el 2')
+})
+
+test('la confirmación manda los hilos por bloque y la ficha los recupera', () => {
+  const draft: Draft = { ...classic, threadId: 'thread-1', blockThreadIds: 'thread-2,thread-1' }
+  assert.deepEqual(orderConfirmation('taller', 'cliente', draft, '900', '0').p_garment.threadIds, ['thread-1', 'thread-2', 'thread-1'])
+  assert.equal('threadIds' in orderConfirmation('taller', 'cliente', classic, '900', '0').p_garment, false, 'un solo bloque no manda la lista')
+  assert.equal('threadIds' in orderConfirmation('taller', 'cliente', { ...draft, designId: '' }, '900', '0').p_garment, false)
+  const restored = toDraft({ garment: 'Guayabera tradicional', threadId: 'a', threadBlocks: [
+    { block: 1, threadId: 'a', threadName: 'Azul' }, { block: 2, threadId: 'r', threadName: 'Rojo' }, { block: 3, threadId: 'a' },
+  ] })
+  assert.equal(restored.blockThreadIds, 'r,a')
 })

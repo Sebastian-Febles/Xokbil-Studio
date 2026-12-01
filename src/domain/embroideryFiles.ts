@@ -37,11 +37,6 @@ export function checkEmbroideryFile(kind: EmbroideryFileKind, file: FileFacts): 
   return { message: 'Elige una imagen PNG, JPG o WebP.' }
 }
 
-/** Los archivos Tajima .DST empiezan con la etiqueta `LA:` en su encabezado. */
-export function isDstHeader(start: string) {
-  return start.startsWith('LA:')
-}
-
 export function embroideryFilePath(workshop: string, design: string, kind: EmbroideryFileKind, extension: string) {
   return `${workshop}/${design}/${kind === 'dst' ? 'design.dst' : `reference.${extension}`}`
 }

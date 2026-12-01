@@ -1,5 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import type { DstDesign } from '../../domain/dst'
 import { imageAccept, type EmbroideryFileKind } from '../../domain/embroideryFiles'
+import { DstPreview, dstFacts } from '../../ui/DstPreview'
 import {
   adjustmentNoteLimit, adjustmentReasons, inventoryLimits, inventoryStock, matchesInventoryStock, parseAdjustment,
   parseInventoryFields, type AdjustmentReason, type InventoryAdjustment, type InventoryCatalog, type InventoryFields, type InventoryIssue, type InventoryItem, type InventoryKind, type InventoryStockFilter,
@@ -72,6 +74,8 @@ function AdjustmentHistory({ kind, item, load }: {
 export type EmbroideryFiles = {
   images: Record<string, string>
   download: (item: InventoryItem) => Promise<void>
+  /** Descarga y decodifica el DST guardado en una ruta. */
+  loadDst: (path: string) => Promise<DstDesign>
   upload?: (item: InventoryItem, kind: EmbroideryFileKind, file: File) => Promise<{ item: InventoryItem } | { message: string }>
 }
 type Editing = { mode: 'new' } | { mode: 'edit'; item: InventoryItem }
@@ -234,6 +238,11 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
             onClick={() => download(item)}><Icon name="download" />Descargar DST</button>}
         </div>
       </div>
+      {item.dstPath && files && <section className="dst-panel" aria-labelledby={`dst-title-${item.id}`}>
+        <h4 id={`dst-title-${item.id}`}>Dibujo del archivo DST</h4>
+        {item.dstInfo && <p className="hint">{dstFacts(item.dstInfo)}. Cada color es un bloque: el hilo de cada uno se elige al hacer el pedido.</p>}
+        <DstPreview path={item.dstPath} load={files.loadDst} label={`Dibujo del bordado ${item.name}`} />
+      </section>}
       {saving && <p className="hint">Cargando archivo…</p>}
       {fileProblem && <p className="field-error" role="alert">{fileProblem}</p>}
       <div className="form-actions">
@@ -331,7 +340,8 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
               <span className="inventory-name"><strong>{item.name}</strong><span className="inventory-code">Clave {item.code}</span></span>
               {stockTag(kind, item)}
               {kind === 'embroideries' && files && <span className={item.dstPath ? 'tag' : 'tag tag-empty'}>
-                {item.dstPath ? 'DST cargado' : 'Sin DST'}</span>}
+                {!item.dstPath ? 'Sin DST'
+                  : item.dstInfo ? `DST · ${item.dstInfo.blocks} ${item.dstInfo.blocks === 1 ? 'color' : 'colores'}` : 'DST cargado'}</span>}
               {kind === 'embroideries' && files?.upload && <button id={`inventory-files-${item.id}`} type="button"
                 className="button button-secondary inventory-edit" disabled={saving} aria-expanded={filesOpen === item.id}
                 aria-label={`Archivos de ${item.name}`} onClick={() => toggleFiles(item)}>Archivos</button>}

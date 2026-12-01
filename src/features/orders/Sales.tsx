@@ -1,12 +1,16 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import type { DstDesign } from '../../domain/dst'
 import type { Order } from '../../domain/orders'
+import { DstPreview } from '../../ui/DstPreview'
+import { threadTone } from '../../ui/garmentShape'
 import { matchesSearch, money } from '../../lib/format'
 import { Icon, StageTag } from '../../ui/visuals'
 import { threadLabel } from './orderData'
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 const day = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })
+const stitches = new Intl.NumberFormat('es-MX')
 
 const balanceFilters = [
   { value: '', label: 'Todos' },
@@ -135,7 +139,11 @@ export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string
 }
 
 /** Datos vigentes del catálogo para la ficha: imagen y .DST del bordado y clave del hilo. */
-export type SheetEmbroidery = { imageUrl?: string; download?: () => Promise<void>; threadCode?: string }
+export type SheetEmbroidery = {
+  imageUrl?: string; download?: () => Promise<void>; threadCode?: string
+  /** DST vigente del bordado, para dibujarlo con los hilos aprobados por bloque. */
+  dstPath?: string; loadDst?: (path: string) => Promise<DstDesign>
+}
 
 export function TechnicalSheet({ order, backTo, embroidery }: { order: Order; backTo: string; embroidery?: SheetEmbroidery }) {
   const [downloadFailed, setDownloadFailed] = useState(false)
@@ -145,6 +153,7 @@ export function TechnicalSheet({ order, backTo, embroidery }: { order: Order; ba
   const fabric = order.sheet?.fabric
   const design = order.sheet?.design
   const thread = order.sheet?.thread
+  const threadBlocks = order.sheet?.threadBlocks
   return <article className="technical-sheet">
     <Link className="back-link no-print" to={backTo}><Icon name="back" />{backTo.startsWith('/pedidos/') ? `Pedido ${order.id}` : 'Producción'}</Link>
     <header className="page-heading"><h1 tabIndex={-1}>Ficha técnica de producción</h1><p>Especificación aprobada para corte y bordado.</p></header>
@@ -168,8 +177,19 @@ export function TechnicalSheet({ order, backTo, embroidery }: { order: Order; ba
         {design ? <><dl className="specs">
           <dt>Diseño</dt><dd>{design}</dd>
           <dt>Ubicación</dt><dd>{draft.placement}</dd>
-          <dt>Hilo</dt><dd>{threadLabel(thread, embroidery?.threadCode)}</dd>
+          {threadBlocks?.length
+            ? <><dt>Hilos por bloque</dt><dd><ol className="thread-blocks">
+              {threadBlocks.map((item) => <li key={item.block}>
+                <span className="thread-swatch" style={{ background: threadTone(item.name).fill }} aria-hidden="true" />
+                Bloque {item.block}: {threadLabel(item.name, item.code)}
+              </li>)}
+            </ol></dd></>
+            : <><dt>Hilo</dt><dd>{threadLabel(thread, embroidery?.threadCode)}</dd></>}
+          {order.sheet?.designStitches !== undefined && <><dt>Puntadas</dt><dd>{stitches.format(order.sheet.designStitches)}</dd></>}
         </dl>
+        {embroidery?.dstPath && embroidery.loadDst && <DstPreview path={embroidery.dstPath} load={embroidery.loadDst}
+          colors={(threadBlocks ?? [{ block: 1, name: thread ?? '' }]).map((item) => item.name ? threadTone(item.name).fill : undefined)}
+          label={`Bordado ${design} con los hilos aprobados`} />}
         {(embroidery?.imageUrl || embroidery?.download) && <div className="sheet-design">
           {embroidery.imageUrl && <img src={embroidery.imageUrl} alt={`Referencia del bordado ${design}`} />}
           {embroidery.download && <button type="button" className="button button-secondary no-print" onClick={() => {

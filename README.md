@@ -22,7 +22,7 @@ Sin `.env.local` la aplicación muestra **Configuración incompleta**.
 | Comando | Uso |
 | --- | --- |
 | `npm run dev` | Servidor de desarrollo |
-| `npm test` | Pruebas de reglas de pedidos, inventario, archivos de bordado e ilustración de la prenda |
+| `npm test` | Pruebas de reglas de pedidos, inventario, archivos de bordado, lectura de DST e ilustración de la prenda |
 | `npm run build` | Revisión de tipos y compilación en `dist/` |
 | `npm run preview` | Sirve la compilación local |
 
@@ -60,12 +60,12 @@ Cada persona cambia su contraseña en **Mi cuenta**, en el encabezado. Primero c
 ## Qué hace la aplicación
 
 - **Clientes.** Alta, búsqueda por nombre o teléfono e historial de pedidos.
-- **Pedidos.** El configurador captura prenda, talla, cantidad, tela, piezas, alforzas y bordado, y dibuja una vista de referencia que cambia con cada opción. Con el precio acordado, el anticipo y la aprobación del cliente, Supabase genera el folio y guarda el pedido, el anticipo, la orden de producción y la ficha técnica en una sola transacción.
+- **Pedidos.** El configurador captura prenda, talla, cantidad, tela, piezas, alforzas y bordado, y dibuja una vista de referencia que cambia con cada opción. Si el bordado tiene `.DST`, la vista muestra el diseño real a su tamaño sobre la guayabera, con los hilos elegidos y un botón para acercarse. Con el precio acordado, el anticipo y la aprobación del cliente, Supabase genera el folio y guarda el pedido, el anticipo, la orden de producción y la ficha técnica en una sola transacción.
 - **Pagos.** Abonos parciales o liquidación del saldo. Supabase valida el saldo y no duplica un abono si se reintenta.
 - **Producción.** Lista o tablero de Pendiente a Entregado. La entrega se bloquea mientras quede saldo.
 - **Ficha técnica.** Conserva la especificación aprobada y se imprime o guarda como PDF desde el navegador.
 - **Inventario.** Telas, hilos y bordados. Administración da de alta registros y corrige el nombre y la existencia contada. La clave no cambia después del alta. Si otra cuenta cambió el registro, se muestran los datos vigentes en lugar de sobrescribirlos. Cada cambio de existencia pide un motivo (conteo físico, compra recibida, uso en producción, merma o daño u otro) y queda en un registro con autor y fecha, que Administración consulta al corregir.
-- **Archivos de bordado.** Administración carga la imagen de referencia y el archivo Tajima `.DST` de cada diseño. La imagen aparece en el inventario, en el paso Bordado del configurador y en la ficha técnica, y todos los roles pueden descargar el `.DST`. Los archivos viven en un bucket privado de Supabase Storage.
+- **Archivos de bordado.** Administración carga la imagen de referencia y el archivo Tajima `.DST` de cada diseño. La imagen aparece en el inventario, en el paso Bordado del configurador y en la ficha técnica, y todos los roles pueden descargar el `.DST`. Los archivos viven en un bucket privado de Supabase Storage. La web lee el `.DST`, que es una lista de coordenadas sin colores, y lo dibuja con sus bloques de color. En el configurador se elige un hilo para cada bloque y la ficha técnica lista esos hilos en el orden en que la máquina se detiene.
 
 En pantallas estrechas la navegación pasa a una barra inferior. `public/manifest.webmanifest` permite instalar la web desde navegadores compatibles.
 

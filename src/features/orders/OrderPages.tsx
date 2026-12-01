@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
 import { parseCents, type Draft } from '../../domain/orders'
 import { loadCustomers } from '../customers/customerData'
-import { downloadDst, signEmbroideryImages } from '../inventory/embroideryStorage'
+import { downloadDst, loadDst, signEmbroideryImages } from '../inventory/embroideryStorage'
 import { loadInventory } from '../inventory/inventoryData'
 import { Configurator } from './Configurator'
 import { loadProduction, loadSales, orderConfirmation, saveOrderPayment, toDraft } from './orderData'
@@ -20,7 +20,9 @@ async function loadConfigurator(client: DataProps['client'], workshop: string, s
   // Sin imagen firmada el configurador funciona igual; solo no muestra la referencia.
   const images = await signEmbroideryImages(client, catalog.embroideries.flatMap(({ referencePath }) =>
     referencePath ? [referencePath] : [])).catch((): Record<string, string> => ({}))
-  const embroideries = catalog.embroideries.map((item) => ({ ...item, imageUrl: item.referencePath && images[item.referencePath] }))
+  const embroideries = catalog.embroideries.map((item) => ({
+    ...item, imageUrl: item.referencePath && images[item.referencePath], blocks: item.dstInfo?.blocks,
+  }))
   const presets = templates.data.map((item) => [item.name, toDraft({
     ...item.configuration, fabricId: item.fabric_id ?? catalog.fabrics[0]?.id,
     designId: item.embroidery_design_id, threadId: item.thread_id ?? catalog.threads[0]?.id,
@@ -34,6 +36,7 @@ export function ConfiguratorPage({ client, workshop }: DataProps) {
   const navigate = useNavigate()
   const request = useRef<{ id: string; fingerprint: string } | null>(null)
   const mounted = useRef(false)
+  const loadDesign = useCallback((path: string) => loadDst(client, path), [client])
   useEffect(() => {
     mounted.current = true
     return () => { mounted.current = false }
@@ -62,7 +65,7 @@ export function ConfiguratorPage({ client, workshop }: DataProps) {
 
   const selectedCustomer = data.customers.find(({ id }) => id === params.get('cliente'))?.id ?? ''
   return <Configurator key={selectedCustomer} customers={data.customers} initialCustomer={selectedCustomer}
-    catalog={data.catalog} presets={data.presets} onConfirm={confirm} />
+    catalog={data.catalog} presets={data.presets} onConfirm={confirm} loadDst={loadDesign} />
 }
 
 export function SalesPage({ client, workshop }: DataProps) {
@@ -104,7 +107,7 @@ function SavedOrder({ client, workshop, folio, sheet, canSell }: DataProps & {
       setEmbroidery({
         imageUrl: design?.reference_path ? images[design.reference_path] : undefined,
         download: design && dstPath ? () => downloadDst(client, { code: design.code, dstPath }) : undefined,
-        threadCode,
+        threadCode, dstPath, loadDst: dstPath ? (path: string) => loadDst(client, path) : undefined,
       })
     })().catch(() => undefined)
     return () => { active = false }

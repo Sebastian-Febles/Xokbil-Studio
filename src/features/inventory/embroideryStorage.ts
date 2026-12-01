@@ -1,8 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  checkEmbroideryFile, dstDownloadName, embroideryBucket, embroideryColumns, embroideryFilePath, isDstHeader,
+  checkEmbroideryFile, dstDownloadName, embroideryBucket, embroideryColumns, embroideryFilePath,
   type EmbroideryFileKind,
 } from '../../domain/embroideryFiles'
+import { parseDst, type DstDesign } from '../../domain/dst'
 import type { InventoryItem } from '../../domain/inventory'
 import { inventoryColumns, toInventoryItem, type InventoryRow } from './inventoryData'
 
@@ -19,8 +20,12 @@ export async function uploadEmbroideryFile(client: SupabaseClient, workshop: str
   kind: EmbroideryFileKind, file: File): Promise<UploadResult> {
   const checked = checkEmbroideryFile(kind, file)
   if ('message' in checked) return checked
-  if (kind === 'dst' && !isDstHeader(await file.slice(0, 3).text())) {
-    return { message: 'El archivo no parece un bordado Tajima .DST. Revisa que lo hayas exportado en ese formato.' }
+  // El DST se decodifica antes de subirlo: así se rechaza un archivo dañado y se guardan sus bloques de color.
+  let design: DstDesign | undefined
+  if (kind === 'dst') {
+    const parsed = parseDst(new Uint8Array(await file.arrayBuffer()))
+    if ('message' in parsed) return { message: `${parsed.message} Revisa que lo hayas exportado en formato Tajima.` }
+    design = parsed
   }
   const path = embroideryFilePath(workshop, item.id, kind, checked.extension)
   const upload = await client.storage.from(embroideryBucket)
@@ -30,7 +35,15 @@ export async function uploadEmbroideryFile(client: SupabaseClient, workshop: str
     if (status === 403 || /row-level security|unauthorized/i.test(upload.error.message)) return { message: permissionMessage }
     throw upload.error
   }
-  const { data, error } = await client.from('embroidery_designs').update({ [embroideryColumns[kind]]: path })
+  const changes: Record<string, unknown> = { [embroideryColumns[kind]]: path }
+  if (design) {
+    Object.assign(changes, {
+      stitch_count: design.stitches, color_blocks: design.blocks.length,
+      width_mm: Math.round(design.widthMm * 10) / 10, height_mm: Math.round(design.heightMm * 10) / 10,
+    })
+    designs.set(path, Promise.resolve(design))
+  }
+  const { data, error } = await client.from('embroidery_designs').update(changes)
     .eq('workshop_id', workshop).eq('id', item.id).select(inventoryColumns('embroideries'))
   if (error?.code === '42501') return { message: permissionMessage }
   if (error) throw error
@@ -47,6 +60,25 @@ export async function signEmbroideryImages(client: SupabaseClient, paths: string
   const { data, error } = await client.storage.from(embroideryBucket).createSignedUrls(unique, imageSeconds)
   if (error) throw error
   return Object.fromEntries(data.flatMap((entry) => entry.signedUrl && entry.path ? [[entry.path, entry.signedUrl]] : []))
+}
+
+// DST decodificados por ruta, para no descargarlos de nuevo al cambiar de pantalla.
+const designs = new Map<string, Promise<DstDesign>>()
+
+/** Descarga y decodifica el DST guardado en `path`. */
+export function loadDst(client: SupabaseClient, path: string) {
+  let pending = designs.get(path)
+  if (!pending) {
+    pending = client.storage.from(embroideryBucket).download(path).then(async ({ data, error }) => {
+      if (error || !data) throw error ?? new Error('Archivo no disponible')
+      const parsed = parseDst(new Uint8Array(await data.arrayBuffer()))
+      if ('message' in parsed) throw new Error(parsed.message)
+      return parsed
+    })
+    pending.catch(() => designs.delete(path))
+    designs.set(path, pending)
+  }
+  return pending
 }
 
 /** Inicia la descarga del .DST con la clave del bordado como nombre de archivo. */

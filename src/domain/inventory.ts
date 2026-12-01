@@ -6,7 +6,10 @@ export type InventoryItem = {
   id: string; code: string; name: string; meters?: number; spools?: number
   /** Rutas en Supabase Storage de la imagen de referencia y del archivo .DST de un bordado. */
   referencePath?: string; dstPath?: string
+  /** Datos leídos del .DST al cargarlo: puntadas, bloques de color y tamaño en mm. */
+  dstInfo?: DstInfo
 }
+export type DstInfo = { stitches: number; blocks: number; widthMm: number; heightMm: number }
 export type InventoryCatalog = Record<InventoryKind, InventoryItem[]>
 export type InventoryFields = { code: string; name: string; stock?: number }
 export type InventoryIssue = { field: 'code' | 'name' | 'stock' | 'reason' | 'note'; message: string }

@@ -6,7 +6,7 @@ import {
 } from '../../domain/inventory'
 import type { EmbroideryFileKind } from '../../domain/embroideryFiles'
 import { Inventory, type InventoryResult, type InventoryUpdate } from './Inventory'
-import { downloadDst, signEmbroideryImages, uploadEmbroideryFile } from './embroideryStorage'
+import { downloadDst, loadDst, signEmbroideryImages, uploadEmbroideryFile } from './embroideryStorage'
 import {
   correctStock, findInventoryItem, inventoryColumns, inventoryTables, loadAdjustments, loadInventory, stockColumns,
   toInventoryItem, type InventoryRow,
@@ -107,8 +107,10 @@ export function InventoryPage({ client, workshop, canEdit }: DataProps & { canEd
     return result
   }
 
+  const loadDesign = useCallback((path: string) => loadDst(client, path), [client])
   const files = {
-    images, download: (item: InventoryItem) => downloadDst(client, item), upload: canEdit ? upload : undefined,
+    images, download: (item: InventoryItem) => downloadDst(client, item), loadDst: loadDesign,
+    upload: canEdit ? upload : undefined,
   }
 
   const history = useCallback((item: InventoryItem) => loadAdjustments(client, workshop, item.id), [client, workshop])

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  checkEmbroideryFile, dstDownloadName, embroideryFileLimit, embroideryFilePath, isDstHeader,
+  checkEmbroideryFile, dstDownloadName, embroideryFileLimit, embroideryFilePath,
 } from '../src/domain/embroideryFiles.ts'
 
 const file = (name: string, type = '', size = 1024) => ({ name, type, size })
@@ -26,12 +26,6 @@ test('se rechazan archivos vacíos o de más de 5 MB', () => {
   assert.ok('message' in checkEmbroideryFile('dst', file('a.dst', '', 0)))
   assert.ok('message' in checkEmbroideryFile('reference', file('a.png', 'image/png', embroideryFileLimit + 1)))
   assert.ok(!('message' in checkEmbroideryFile('reference', file('a.png', 'image/png', embroideryFileLimit))))
-})
-
-test('el encabezado Tajima empieza con LA:', () => {
-  assert.equal(isDstHeader('LA:COLIBRI   '), true)
-  assert.equal(isDstHeader('PK\u0003\u0004'), false)
-  assert.equal(isDstHeader(''), false)
 })
 
 test('la ruta sigue el formato que exigen las políticas de Storage', () => {

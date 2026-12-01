@@ -73,6 +73,10 @@ erDiagram
         text name
         text reference_path
         text dst_path
+        integer stitch_count
+        smallint color_blocks
+        numeric width_mm
+        numeric height_mm
     }
     garment_templates {
         uuid workshop_id PK,FK
@@ -113,6 +117,7 @@ erDiagram
         uuid embroidery_design_id FK
         uuid thread_id FK
         text embroidery_placement
+        uuid_array embroidery_thread_ids "un hilo por bloque"
     }
     payments {
         uuid workshop_id PK,FK
@@ -226,7 +231,9 @@ Las políticas de `storage.objects` permiten:
 - **Consultar:** a cualquier cuenta con rol en el taller de la carpeta.
 - **Subir, reemplazar o borrar:** solo a Administración, y solo los dos nombres permitidos de un bordado que exista en su taller.
 
-Antes de subir, la web revisa el formato, el tamaño y que el `.DST` empiece con el encabezado Tajima `LA:`.
+Antes de subir, la web revisa el formato y el tamaño, y decodifica el `.DST`. Un `.DST` no es una imagen: es la lista de movimientos de la máquina, en décimas de milímetro. Cada movimiento cose, salta o detiene la máquina para cambiar el hilo. El archivo no guarda colores. Lo que define es qué partes van con un hilo y cuáles con otro: los **bloques de color** entre cada cambio. La web dibuja el diseño a partir de esas coordenadas y guarda en el bordado sus puntadas (`stitch_count`), su número de bloques (`color_blocks`) y su tamaño (`width_mm`, `height_mm`). Esos datos solo existen si hay un `.DST`.
+
+Al confirmar un pedido con un bordado de varios bloques, `confirm_workshop_order` exige en `threadIds` un hilo del taller por cada bloque, en el orden en que la máquina se detiene. El primero debe ser el hilo del pedido. La lista queda en `order_garments.embroidery_thread_ids`, y la ficha técnica guarda `threadBlocks` con el nombre y la clave de cada hilo y `designStitches`. Un bordado sin `.DST` sigue aceptando un solo hilo.
 
 La ficha técnica guarda el `designId` y el `threadId` aprobados, que agrega el trigger `technical_sheets_design_ids`. Así, Producción encuentra los archivos del bordado sin consultar las prendas del pedido, que son datos de ventas.
 
@@ -254,6 +261,7 @@ Los errores de negocio llegan en español y la página los muestra tal cual, por
 | `20261128173710_workshop_payments_delivery.sql` | Abonos, saldo, avance de producción y bloqueo de entrega. |
 | `20261128180427_workshop_inventory_admin.sql` | Alta y corrección del inventario por Administración. |
 | `20261130212239_workshop_embroidery_files.sql` | Bucket `embroidery`, sus políticas, rutas de archivos de bordado y bordado aprobado en la ficha técnica. |
+| `20261201151127_workshop_embroidery_blocks.sql` | Datos del `.DST` en el bordado, hilos por bloque en la prenda y en la ficha, y validación en `confirm_order`. |
 | `20261130220311_workshop_inventory_log.sql` | Registro de correcciones de inventario, función `correct_workshop_stock` y fin de la edición directa de existencias. |
 
 ## Pruebas de la base de datos
@@ -265,6 +273,7 @@ Los archivos de `tests/sql/` se ejecutan en SQL Editor. Cada uno crea cuentas te
 | `supabase-a2.sql` | Esquema: importes del pedido, clientes de otro taller, pagos duplicados o negativos, una sola orden de producción por pedido, metraje numérico y RLS activado sin acceso anónimo. |
 | `supabase-a3.sql` | Acceso por rol: sin permisos para anónimos ni cuentas sin membresía, Mostrador limitado a su taller, Producción sin datos de ventas y sin escritura directa de pedidos o pagos. |
 | `supabase-a12.sql` | Inventario: alta y corrección solo por Administración, con motivo y una sola anotación por corrección. Revisa además: existencia anterior protegida, cambio de nombre sin anotación, sin edición directa de existencias ni del registro, clave y costo sin cambios, registro visible solo para Administración y aislamiento entre talleres. |
+| `supabase-a6-bloques.sql` | Bloques de color: datos del DST solo con archivo, un hilo del taller por bloque en orden, ficha con nombre y clave de cada hilo, diseños sin DST con un solo hilo y Producción de solo consulta. |
 | `supabase-a6.sql` | Archivos de bordado: carga solo por Administración con nombres permitidos, consulta para Mostrador y Producción, aislamiento entre talleres, rutas del mismo bordado y bordado aprobado en la ficha. |
 | `supabase-pedidos.sql` | Flujo de pedido con las funciones de la web: confirmación con anticipo y reintento, folio consecutivo, rechazos de datos inválidos, abonos sin duplicar ni exceder el saldo, avance por etapas, entrega bloqueada con saldo, liquidación, entrega y permisos de cada rol. |
 

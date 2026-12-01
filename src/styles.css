@@ -145,6 +145,15 @@ a.metric:hover { background: #fbfdfa; border-color: #88ab98; }
 .adjustment-change { font-weight: 700; font-variant-numeric: tabular-nums; }
 .adjustment-reason { font-size: .9rem; overflow-wrap: anywhere; }
 .adjustment-list .hint { margin-top: 0; font-size: .8rem; overflow-wrap: anywhere; }
+.dst-panel, .design-blocks { grid-column: 1 / -1; margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.dst-panel h4, .design-blocks h3 { font-size: .95rem; margin-bottom: .35rem; }
+.dst-drawing { margin: .5rem 0 0; }
+.dst-drawing svg { display: block; width: min(100%, 22rem); height: auto; max-height: 22rem; padding: .5rem; border: 1px solid var(--line); border-radius: .8rem; background: #fbf8f1; }
+.dst-drawing figcaption { margin-top: .35rem; }
+.thread-blocks { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.thread-blocks li { display: flex; align-items: center; gap: .45rem; }
+.thread-swatch { flex: none; width: .85rem; height: .85rem; border-radius: .25rem; border: 1px solid rgb(0 0 0 / .2); }
+.technical-sheet .dst-drawing svg { width: min(100%, 16rem); }
 .design-thumb { flex: none; width: 2.15rem; height: 2.15rem; border-radius: .7rem; object-fit: cover; background: #f4efe4; border: 1px solid var(--line); }
 .design-files-grid { display: grid; grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .design-preview { display: grid; place-items: center; aspect-ratio: 1; margin: 0; border-radius: .8rem; background: #f4efe4; border: 1px solid var(--line); overflow: hidden; color: var(--muted); font-size: .85rem; text-align: center; padding: .5rem; }
@@ -301,6 +310,7 @@ input[aria-invalid="true"] { border-color: var(--error); }
   .technical-sheet .detail-grid { display: block; }
   .technical-sheet .card { margin-bottom: .8rem; break-inside: avoid; }
   .sheet-banner { border: 1px solid #666; color: black; background: white; }
+  .thread-swatch, .dst-drawing svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 @media (max-width: 510px) {

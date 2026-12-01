@@ -80,6 +80,49 @@ export function motifSpot(placement: Placement | undefined, back: boolean) {
   return { left: { x: 185, y: 88, scale: 1 }, right: { x: 115, y: 88, scale: 1 }, back: { x: 150, y: 132, scale: 2 } }[placement]
 }
 
+/**
+ * Escala de la ilustración: del hombro (y = 54) al bajo (y = 268) hay unos 75 cm de una guayabera talla 40,
+ * así que 1 cm equivale a 2.85 unidades del dibujo.
+ */
+export const garmentUnitsPerCm = 2.85
+
+export type DstPlacement = {
+  /** Esquina superior izquierda del diseño en el dibujo. */
+  x: number; y: number
+  /** Escala de las coordenadas del DST (décimas de mm) a unidades del dibujo. */
+  scale: number
+  width: number; height: number
+  /** Tira larga que corre a lo largo del frente o la espalda, como las de la pechera de una guayabera. */
+  strip: boolean
+  /** Zona a la que acerca el zoom: cuadrado con esquina en (x, y) y lado `size`. */
+  focus: { x: number; y: number; size: number }
+}
+
+/**
+ * Dónde va el DST real sobre la ilustración, a su tamaño. Las tiras largas bajan desde el canesú junto a la botonadura
+ * (o al centro de la espalda); los diseños chicos se centran en el pecho o la espalda. `undefined` si va en la otra cara.
+ */
+export function dstPlacement(size: { widthMm: number; heightMm: number }, placement: Placement | undefined, back: boolean):
+  DstPlacement | undefined {
+  const spot = motifSpot(placement, back)
+  if (!spot || !placement) return undefined
+  const width = size.widthMm / 10 * garmentUnitsPerCm
+  const height = size.heightMm / 10 * garmentUnitsPerCm
+  const scale = garmentUnitsPerCm / 100
+  const strip = size.heightMm > size.widthMm * 5 && size.heightMm > 150
+  if (strip) {
+    const x = placement === 'left' ? 160 : placement === 'right' ? 140 - width : 150 - width / 2
+    const y = back ? 92 : 77
+    const focusSize = Math.max(60, width * 4)
+    return { x, y, scale, width, height, strip, focus: { x: x + width / 2 - focusSize / 2, y: y - 8, size: focusSize } }
+  }
+  const focusSize = Math.max(40, Math.max(width, height) * 2.5)
+  return {
+    x: spot.x - width / 2, y: spot.y - height / 2, scale, width, height, strip,
+    focus: { x: spot.x - focusSize / 2, y: spot.y - focusSize / 2, size: focusSize },
+  }
+}
+
 /** Coordenadas x de cada alforza de un grupo centrado en `center`. Se dibujan hasta 16. */
 export function pleatPositions(center: number, count: number, width: number, gap: number) {
   const lines = Math.min(Math.floor(count), 16)
