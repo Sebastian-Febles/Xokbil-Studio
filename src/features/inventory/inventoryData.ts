@@ -8,17 +8,23 @@ export const stockColumns = { fabrics: 'stock_meters', threads: 'stock_spools' }
 export type InventoryRow = {
   id: string; code: string; name: string; stock_meters?: number | string; stock_spools?: number
   reference_path?: string | null; dst_path?: string | null
+  stitch_count?: number | null; color_blocks?: number | null; width_mm?: number | string | null; height_mm?: number | string | null
 }
 
 export function inventoryColumns(kind: InventoryKind) {
-  return kind === 'embroideries' ? 'id,code,name,reference_path,dst_path' : `id,code,name,${stockColumns[kind]}`
+  return kind === 'embroideries'
+    ? 'id,code,name,reference_path,dst_path,stitch_count,color_blocks,width_mm,height_mm'
+    : `id,code,name,${stockColumns[kind]}`
 }
 
 export function toInventoryItem(kind: InventoryKind, row: InventoryRow): InventoryItem {
   const item = { id: row.id, code: row.code, name: row.name }
   if (kind === 'fabrics') return { ...item, meters: Number(row.stock_meters) }
   if (kind === 'threads') return { ...item, spools: Number(row.stock_spools) }
-  return { ...item, referencePath: row.reference_path ?? undefined, dstPath: row.dst_path ?? undefined }
+  const dstInfo = row.color_blocks && row.stitch_count ? {
+    stitches: row.stitch_count, blocks: row.color_blocks, widthMm: Number(row.width_mm ?? 0), heightMm: Number(row.height_mm ?? 0),
+  } : undefined
+  return { ...item, referencePath: row.reference_path ?? undefined, dstPath: row.dst_path ?? undefined, dstInfo }
 }
 
 async function loadInventoryKind(client: SupabaseClient, workshop: string, kind: InventoryKind, signal: AbortSignal) {

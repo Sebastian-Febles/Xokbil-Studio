@@ -9,6 +9,7 @@ const paths = {
   arrow: 'M4 12h15 M13 6l6 6-6 6',
   back: 'M20 12H5 M11 6l-6 6 6 6',
   download: 'M12 4v11 M7 10l5 5 5-5 M5 20h14',
+  zoom: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M20 20l-4-4 M11 8v6 M8 11h6',
   print: 'M7 9V3h10v6 M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M7 14h10v7H7z',
   check: 'm5 12 4 4L19 6',
   sew: 'M5 19 18 6 M16 4l4 4 M11 13l-3-3 M7 17l-3-3',

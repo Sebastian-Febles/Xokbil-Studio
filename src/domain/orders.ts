@@ -11,8 +11,11 @@ export const placements = ['Pecho izquierdo', 'Pecho derecho', 'Espalda'] as con
 type CatalogEntry = { id: string; name: string }
 export type OrderCatalog = {
   fabrics: readonly (CatalogEntry & { meters?: number })[]
-  /** `imageUrl` es la URL firmada de la imagen de referencia, si el bordado tiene una. */
-  embroideries: readonly (CatalogEntry & { imageUrl?: string })[]
+  /**
+   * `imageUrl` es la URL firmada de la imagen de referencia. `blocks` es el número de bloques de color del DST
+   * y `dstPath` la ruta del archivo para dibujarlo; faltan si el bordado aún no tiene DST.
+   */
+  embroideries: readonly (CatalogEntry & { imageUrl?: string; blocks?: number; dstPath?: string })[]
   threads: readonly CatalogEntry[]
 }
 
@@ -30,14 +33,17 @@ export type Draft = {
   pleatGap: string
   designId: string
   placement: string
+  /** Hilo del bloque 1 del bordado. */
   threadId: string
+  /** Hilos de los bloques 2 en adelante, separados por comas, en el orden en que la máquina se detiene. */
+  blockThreadIds: string
 }
 
 /** Prenda en blanco. La tela y el hilo se eligen del catálogo del taller. */
 export const blankDraft: Draft = {
   garment: 'Guayabera tradicional', size: '40', quantity: '1', fabricId: '',
   collar: 'Camisero', sleeve: 'Larga', pockets: 'Cuatro bolsas', frontPleats: '0',
-  backPleats: '0', pleatWidth: '0.3', pleatGap: '0.3', designId: '',
+  backPleats: '0', pleatWidth: '0.3', pleatGap: '0.3', designId: '', blockThreadIds: '',
   placement: 'Pecho izquierdo', threadId: '',
 }
 
@@ -89,7 +95,27 @@ export function validateStep(draft: Draft, step: number, catalog: OrderCatalog):
     if (!catalog.threads.some(({ id }) => id === draft.threadId)) {
       return { field: 'threadId', message: 'Selecciona un hilo del catálogo.' }
     }
+    const blocks = catalog.embroideries.find(({ id }) => id === draft.designId)?.blocks ?? 1
+    const extra = blockThreads(draft)
+    for (let block = 2; block <= blocks; block += 1) {
+      if (!catalog.threads.some(({ id }) => id === extra[block - 2])) {
+        return { field: 'blockThreadIds', message: `Elige el hilo del bloque ${block}.` }
+      }
+    }
   }
+}
+
+/** Hilos de los bloques 2 en adelante. Las posiciones sin elegir quedan como cadena vacía. */
+export function blockThreads(draft: Pick<Draft, 'blockThreadIds'>) {
+  return draft.blockThreadIds ? draft.blockThreadIds.split(',') : []
+}
+
+/** Cambia el hilo de un bloque (2 en adelante) y devuelve el nuevo valor de `blockThreadIds`. */
+export function setBlockThread(draft: Pick<Draft, 'blockThreadIds'>, block: number, threadId: string) {
+  const threads = blockThreads(draft)
+  while (threads.length < block - 1) threads.push('')
+  threads[block - 2] = threadId
+  return threads.join(',')
 }
 
 export const stages = ['Pendiente', 'En corte', 'En bordado', 'En armado', 'Listo para entrega', 'Entregado'] as const
@@ -112,7 +138,12 @@ export type Order = {
 export type Customer = { id: string; name: string; phone: string; usualSize: string }
 export type Payment = { cents: number; at: string; kind: 'Anticipo' | 'Abono' }
 export type Sale = { draft: Draft; totalCents: number; payments: Payment[]; approvedAt: string }
-export type Sheet = { draft: Draft; approvedAt: string; revision: number; fabric: string; design?: string; thread?: string }
+/** Hilo aprobado para un bloque de color del DST, con la clave del catálogo al momento de aprobar. */
+export type ThreadBlock = { block: number; name: string; code?: string }
+export type Sheet = {
+  draft: Draft; approvedAt: string; revision: number; fabric: string; design?: string; thread?: string
+  threadBlocks?: ThreadBlock[]; designStitches?: number
+}
 
 export function parseCents(input: string) {
   const value = input.trim()

@@ -1,6 +1,8 @@
-import { useId } from 'react'
+import { useId, useMemo } from 'react'
+import { dstSvg, type DstDesign } from '../domain/dst'
+import { blockColor } from './DstPreview'
 import {
-  fabricTone, garmentShape, motifKind, motifSpot, pleatPositions, pocketLayout, sleeveShape, threadTone,
+  dstPlacement, fabricTone, garmentShape, motifKind, motifSpot, pleatPositions, pocketLayout, sleeveShape, threadTone,
   type Placement, type ThreadTone, type Tone,
 } from './garmentShape'
 
@@ -21,6 +23,12 @@ export type GarmentView = {
   thread?: string
   design?: string
   placement?: Placement
+  /** DST real del bordado: si está, se dibuja a su tamaño en lugar de la figura genérica. */
+  dst?: DstDesign
+  /** Color de cada bloque del DST, según los hilos elegidos. */
+  dstColors?: readonly (string | undefined)[]
+  /** Acerca la vista a la zona del bordado. */
+  zoom?: boolean
 }
 
 function Motif({ design, tone }: { design?: string; tone: ThreadTone }) {
@@ -84,12 +92,28 @@ export function Garment(view: GarmentView) {
   const layout = pocketLayout(pockets)
   const shownPockets = back ? [] : [...(layout.chest ? chestPockets : []), ...(layout.lower ? lowerPockets : [])]
   const spot = view.design ? motifSpot(view.placement, back) : undefined
+  const dstSpot = view.design && view.dst ? dstPlacement(view.dst, view.placement, back) : undefined
+  const dstPaths = useMemo(() => view.dst ? dstSvg(view.dst, 0).paths : [], [view.dst])
+  const viewBox = view.zoom && dstSpot
+    ? `${dstSpot.focus.x} ${dstSpot.focus.y} ${dstSpot.focus.size} ${dstSpot.focus.size}`
+    : '0 0 300 300'
+  // El bordado real: contorno oscuro y encima el color de cada bloque. El grosor no cambia con la escala.
+  const embroidery = dstSpot && <g clipPath={`url(#${id}-body)`}>
+    <g transform={`translate(${dstSpot.x} ${dstSpot.y}) scale(${dstSpot.scale})`} className="garment-dst">
+      {dstPaths.map((d, index) => <path key={`outline-${index}`} d={d} stroke="rgb(29 48 42 / .35)"
+        strokeWidth={view.zoom ? 2.4 : 1.2} vectorEffect="non-scaling-stroke" />)}
+      {dstPaths.map((d, index) => <path key={index} d={d} stroke={blockColor(index, view.dstColors)}
+        strokeWidth={view.zoom ? 1.3 : .7} vectorEffect="non-scaling-stroke" />)}
+    </g>
+  </g>
   const pleatCount = back ? view.backPleats : view.frontPleats
   const fabricStyle = { fill: tone.fill, stroke: tone.line }
   const mao = collar === 'Mao'
 
-  return <svg className="garment" aria-hidden="true" viewBox="0 0 300 300" fill="none" strokeLinejoin="round" strokeLinecap="round">
+  return <svg className="garment" aria-hidden="true" viewBox={viewBox} fill="none" strokeLinejoin="round" strokeLinecap="round"
+    data-zoom={view.zoom && dstSpot ? '' : undefined}>
     <defs>
+      <clipPath id={`${id}-body`}><path d={shape.body} /></clipPath>
       <pattern id={`${id}-slub`} width="18" height="9" patternUnits="userSpaceOnUse">
         <path d="M1 2h6M10 5h5M3 8h3M12 1h2" stroke={tone.line} strokeOpacity=".18" strokeWidth=".7" />
       </pattern>
@@ -125,6 +149,9 @@ export function Garment(view: GarmentView) {
         <circle cx="97" cy="250" r="1.7" fill="#fffdf6" /><circle cx="203" cy="250" r="1.7" fill="#fffdf6" />
       </g>}
 
+      {/* Las tiras van cosidas al delantero y las bolsas quedan encima. */}
+      {dstSpot?.strip && embroidery}
+
       <g key={pockets} className="garment-pop">
         {shownPockets.map((pocket) => <Pocket key={`${pocket.x}-${pocket.y}`} {...pocket} tone={tone} />)}
       </g>
@@ -150,7 +177,8 @@ export function Garment(view: GarmentView) {
           </>}
       </g>
 
-      {spot && <g transform={`translate(${spot.x} ${spot.y}) scale(${spot.scale})`}>
+      {dstSpot && !dstSpot.strip && embroidery}
+      {spot && !dstSpot && <g transform={`translate(${spot.x} ${spot.y}) scale(${spot.scale})`}>
         <g key={`${view.design}-${view.placement}-${view.thread}`} className="garment-pop">
           <Motif design={view.design} tone={threadTone(view.thread)} />
         </g>

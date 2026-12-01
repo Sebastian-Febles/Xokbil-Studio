@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { garments, pockets, sleeves } from '../src/domain/orders.ts'
 import {
-  drawingNumber, fabricTone, garmentShape, motifKind, motifSpot, pleatPositions, pocketLayout, sleeveShape, threadTone,
+  drawingNumber, dstPlacement, fabricTone, garmentUnitsPerCm, garmentShape, motifKind, motifSpot, pleatPositions, pocketLayout, sleeveShape, threadTone,
 } from '../src/ui/garmentShape.ts'
 
 test('cada manga del configurador tiene su largo y la larga es la de respaldo', () => {
@@ -71,4 +71,23 @@ test('las alforzas se dibujan centradas, separadas y según las medidas', () => 
 test('los valores inválidos del formulario se dibujan como cero', () => {
   for (const value of ['', 'abc', '-3', 'Infinity']) assert.equal(drawingNumber(value), 0, value)
   assert.equal(drawingNumber('0.4'), .4)
+})
+
+test('el DST se coloca a su tamaño real sobre la guayabera', () => {
+  const star = dstPlacement({ widthMm: 20.6, heightMm: 20.4 }, 'left', false)
+  assert.ok(star && !star.strip)
+  assert.ok(Math.abs(star.width - 2.06 * garmentUnitsPerCm) < 1e-9, '2 cm de estrella son 2 cm en la prenda')
+  assert.ok(Math.abs(star.x + star.width / 2 - 185) < 1e-9 && Math.abs(star.y + star.height / 2 - 88) < 1e-9, 'centrada en el pecho izquierdo')
+  assert.ok(star.focus.size >= 40 && star.focus.x < star.x && star.focus.y < star.y, 'el zoom encuadra el diseño')
+  assert.equal(dstPlacement({ widthMm: 20, heightMm: 20 }, 'left', true), undefined, 'el pecho no se ve en la espalda')
+  assert.equal(dstPlacement({ widthMm: 20, heightMm: 20 }, undefined, false), undefined)
+
+  const strip = dstPlacement({ widthMm: 46, heightMm: 850.6 }, 'left', false)
+  assert.ok(strip?.strip, 'una tira de 85 cm se dibuja como tira')
+  assert.equal(strip.x, 160, 'la tira izquierda baja junto a la botonadura')
+  assert.equal(strip.y, 77, 'desde el canesú')
+  const mirrored = dstPlacement({ widthMm: 46, heightMm: 850.6 }, 'right', false)
+  assert.ok(mirrored && Math.abs(mirrored.x + mirrored.width - 140) < 1e-9, 'la tira derecha queda del otro lado de la botonadura')
+  const back = dstPlacement({ widthMm: 46, heightMm: 850.6 }, 'back', true)
+  assert.ok(back && Math.abs(back.x + back.width / 2 - 150) < 1e-9 && back.y === 92, 'en la espalda va centrada bajo el canesú')
 })
