@@ -29,12 +29,17 @@ export function useWorkshopData<T>(client: SupabaseClient, workshop: string,
   return { data, setData, failed, loading, retry: () => { setFailed(false); setLoading(true); setAttempt((value) => value + 1) } }
 }
 
-export function LoadingData({ title, failed, retry }: { title: string; failed: boolean; retry: () => void }) {
+export function LoadingData({ title, failed = false, retry }: { title: string; failed?: boolean; retry?: () => void }) {
   return <section className="card empty">
     <h1 tabIndex={-1}>{title}</h1>
     {failed ? <>
       <p role="alert">No pudimos consultar Supabase.</p>
-      <button className="button" type="button" onClick={retry}>Reintentar</button>
-    </> : <p role="status">Cargando datos del taller…</p>}
+      {retry && <button className="button" type="button" onClick={retry}>Reintentar</button>}
+    </> : <div className="loading-skeleton" role="status">
+      <span aria-hidden="true" />
+      <span aria-hidden="true" />
+      <span aria-hidden="true" />
+      <p className="sr-only">Cargando…</p>
+    </div>}
   </section>
 }

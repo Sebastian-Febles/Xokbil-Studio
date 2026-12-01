@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { roleLabels, type WorkshopRole } from '../auth/WorkshopAccess'
+import { ThemeToggle } from '../ui/ThemeToggle'
 import { Icon, type IconName } from '../ui/visuals'
 import { WorkshopLogo } from '../ui/WorkshopLogo'
 
@@ -66,6 +67,7 @@ export function WorkshopShell({ role, workshopName, controls, children }: {
         <span className="workshop-location"><Icon name="pin" />{workshopName}</span>
         <div className="session-controls">
           <span className="session-status"><span className="status-dot" />{label}</span>
+          <ThemeToggle />
           <NavLink to="/cuenta" className="button button-secondary account-link" aria-label="Mi cuenta">
             <Icon name="people" /><span className="account-link-label">Mi cuenta</span>
           </NavLink>
