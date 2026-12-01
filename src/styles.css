@@ -942,7 +942,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 
 /* En pantallas táctiles, Safari acerca la página al tocar un campo con letra menor de 16 px. */
 @media (pointer: coarse), (max-width: 940px) {
-  input, select, textarea { font-size: 16px; }
+  :root :is(input, select, textarea) { font-size: 16px; }
 }
 
 /* Tablet vertical: formulario y prenda lado a lado. */
