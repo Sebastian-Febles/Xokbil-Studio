@@ -1,10 +1,14 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { DstDesign } from '../../domain/dst'
 import {
   blankDraft, collars, draftEmbroideries, embroideryZoneLabels, embroideryZones, garments, maxGarmentEmbroideries,
-  pleatGroupLimitCm, pockets, quoteOrder, sizes, sleeves, validateStep,
+  parseCents, pleatGroupLimitCm, pockets, quoteOrder, sizes, sleeves, validateStep,
   type Customer, type Draft, type DraftEmbroidery, type EmbroideryZone, type OrderCatalog,
 } from '../../domain/orders'
+import {
+  adjustSuggestedPrice, parseProspect, suggestPrice,
+  type PriceLine, type PriceList, type QuoteRecord,
+} from '../../domain/quotes'
 import { money } from '../../lib/format'
 import { Garment, type GarmentZoomZone } from '../../ui/Garment'
 import { drawingNumber as measure, garmentUnitsPerCm, stripRepeats, threadTone, zoneArea } from '../../ui/garmentShape'
@@ -36,12 +40,31 @@ function fitThreadIds(blocks: number, existing: readonly string[], defaultThread
   return Array.from({ length: count }, (_, index) => existing[index] || defaultThreadId)
 }
 
-export function Configurator({ customers, initialCustomer, initialDraft, initialPrice, onConfirm, catalog, presets, loadDst }: {
+export type SaveQuoteInput = {
+  draft: Draft
+  customerId: string | null
+  prospect: { name: string; phone: string } | null
+  unitPriceCents: number
+  breakdown: PriceLine[]
+  validDays: number
+}
+
+export function Configurator({
+  customers, initialCustomer, initialDraft, initialPrice, fromQuote, priceList,
+  onConfirm, onSaveQuote, onRegisterProspect, pendingOrderFolio, onRetryAcceptQuote,
+  catalog, presets, loadDst,
+}: {
   customers: Customer[]
   initialCustomer: string
   initialDraft?: Draft
   initialPrice?: string
+  fromQuote?: QuoteRecord
+  priceList?: PriceList | null
   onConfirm: (customerId: string, draft: Draft, price: string, deposit: string) => boolean | Promise<boolean>
+  onSaveQuote?: (input: SaveQuoteInput) => Promise<void>
+  onRegisterProspect?: (prospect: { name: string; phone: string; usualSize: string }) => Promise<Customer>
+  pendingOrderFolio?: string
+  onRetryAcceptQuote?: () => Promise<void>
   catalog: OrderCatalog
   presets: readonly (readonly [string, Draft])[]
   /** Descarga y decodifica el DST de un bordado para dibujarlo con los hilos elegidos. */
@@ -75,22 +98,66 @@ export function Configurator({ customers, initialCustomer, initialDraft, initial
   const [deposit, setDeposit] = useState('0')
   const [approved, setApproved] = useState(false)
   const [saleIssue, setSaleIssue] = useState<{ field: string; message: string }>()
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(fromQuote ? 3 : 0)
   const [issue, setIssue] = useState<ReturnType<typeof validateStep>>()
   const [back, setBack] = useState(false)
   const [zoomZone, setZoomZone] = useState<GarmentZoomZone>()
   const [notice, setNotice] = useState('')
+  const [quoteMode, setQuoteMode] = useState(false)
+  const [recipientKind, setRecipientKind] = useState<'customer' | 'prospect'>(initialCustomer ? 'customer' : 'prospect')
+  const [prospectName, setProspectName] = useState('')
+  const [prospectPhone, setProspectPhone] = useState('')
+  const [validDays, setValidDays] = useState('15')
+  const [quoteIssue, setQuoteIssue] = useState('')
+  const [savingQuote, setSavingQuote] = useState(false)
+  const [registeringProspect, setRegisteringProspect] = useState(false)
   const stepTitle = useRef<HTMLHeadingElement>(null)
   const confirmed = useRef(false)
   const submitting = useRef(false)
   const [saving, setSaving] = useState(false)
 
   const embroideries = draft.embroideries ?? []
+  const fabricEntry = catalog.fabrics.find(({ id }) => id === draft.fabricId)
+  const fabric = fabricEntry?.name
+
+  const suggestion = useMemo(() => {
+    if (!priceList || !fabricEntry) return undefined
+    try {
+      return suggestPrice(
+        draft,
+        priceList,
+        { id: fabricEntry.id, cost_per_meter_cents: fabricEntry.costPerMeterCents ?? 0 },
+        catalog.embroideries.map((item) => ({ id: item.id, stitch_count: item.stitches ?? null })),
+      )
+    } catch {
+      return undefined
+    }
+  }, [draft, priceList, fabricEntry, catalog.embroideries])
+
+  const parsedPriceCents = parseCents(price)
+  const effectiveBreakdown = useMemo<PriceLine[]>(() => {
+    if (suggestion && parsedPriceCents && parsedPriceCents > 0) {
+      try {
+        return adjustSuggestedPrice(suggestion, parsedPriceCents).breakdown
+      } catch {
+        return suggestion.breakdown
+      }
+    }
+    if (suggestion) return suggestion.breakdown
+    if (parsedPriceCents && parsedPriceCents > 0) {
+      return [{ concepto: draft.garment, centavos: parsedPriceCents }]
+    }
+    return []
+  }, [suggestion, parsedPriceCents, draft.garment])
 
   function selectStep(next: number) {
     setIssue(undefined)
     setSaleIssue(undefined)
+    setQuoteIssue('')
     setApproved(false)
+    if (next === 3 && !price.trim() && suggestion && suggestion.unitPriceCents > 0) {
+      setPrice((suggestion.unitPriceCents / 100).toFixed(2))
+    }
     setStep(next)
     requestAnimationFrame(() => stepTitle.current?.focus())
   }
@@ -178,6 +245,86 @@ export function Configurator({ customers, initialCustomer, initialDraft, initial
     setNotice('Bordado quitado.')
   }
 
+  async function handleRegisterProspect() {
+    if (!fromQuote?.prospectName || !fromQuote.prospectPhone || !onRegisterProspect || registeringProspect) return
+    setRegisteringProspect(true)
+    setSaleIssue(undefined)
+    try {
+      const created = await onRegisterProspect({
+        name: fromQuote.prospectName,
+        phone: fromQuote.prospectPhone,
+        usualSize: draft.size,
+      })
+      setCustomerId(created.id)
+      setNotice(`Cliente ${created.name} registrado y seleccionado.`)
+    } catch (failure) {
+      setSaleIssue({
+        field: 'customer',
+        message: failure instanceof Error ? failure.message : 'No pudimos registrar al cliente.',
+      })
+    } finally {
+      setRegisteringProspect(false)
+    }
+  }
+
+  async function handleSaveQuote() {
+    if (!onSaveQuote || savingQuote || saving) return
+    for (const checkStep of [0, 1, 2]) {
+      const problem = validateStep(draft, checkStep, catalog)
+      if (problem) {
+        setQuoteIssue(problem.message)
+        return
+      }
+    }
+    const unitCents = parseCents(price)
+    if (!unitCents || unitCents <= 0 || unitCents > 2_147_483_647) {
+      setQuoteIssue('Ingresa un precio unitario mayor que cero antes de guardar la cotización.')
+      return
+    }
+    const days = Number(validDays.trim())
+    if (!/^\d+$/.test(validDays.trim()) || days < 1 || days > 365) {
+      setQuoteIssue('Ingresa una vigencia entre 1 y 365 días.')
+      return
+    }
+    let chosenCustomer: string | null = null
+    let chosenProspect: { name: string; phone: string } | null = null
+    if (recipientKind === 'customer') {
+      if (!customerId) {
+        setQuoteIssue('Selecciona un cliente del taller o cambia a prospecto.')
+        return
+      }
+      chosenCustomer = customerId
+    } else {
+      const parsed = parseProspect(prospectName, prospectPhone)
+      if ('field' in parsed) {
+        setQuoteIssue(parsed.message)
+        return
+      }
+      chosenProspect = parsed
+    }
+
+    const breakdown: PriceLine[] = effectiveBreakdown.length
+      ? effectiveBreakdown
+      : [{ concepto: draft.garment, centavos: unitCents }]
+
+    setSavingQuote(true)
+    setQuoteIssue('')
+    try {
+      await onSaveQuote({
+        draft,
+        customerId: chosenCustomer,
+        prospect: chosenProspect,
+        unitPriceCents: unitCents,
+        breakdown,
+        validDays: days,
+      })
+    } catch (failure) {
+      setQuoteIssue(failure instanceof Error ? failure.message : 'No pudimos guardar la cotización.')
+    } finally {
+      setSavingQuote(false)
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting.current || confirmed.current) return
@@ -237,8 +384,6 @@ export function Configurator({ customers, initialCustomer, initialDraft, initial
       onChange={(event) => update(name, event.target.value)} />)
   }
 
-  const fabricEntry = catalog.fabrics.find(({ id }) => id === draft.fabricId)
-  const fabric = fabricEntry?.name
   const threadEntry = (id: string | undefined) => catalog.threads.find((item) => item.id === id)
   const threadHex = (id: string | undefined) => {
     const entry = threadEntry(id)
@@ -266,12 +411,18 @@ export function Configurator({ customers, initialCustomer, initialDraft, initial
   })
 
   const quote = quoteOrder(draft.quantity, price, deposit)
+  const disabledAll = saving || savingQuote || registeringProspect
 
   return <>
-    <header className="page-heading"><h1 tabIndex={-1}>Configurador de prenda</h1><p>Captura la prenda y revisa el pedido con el cliente.</p></header>
+    <header className="page-heading">
+      <h1 tabIndex={-1}>{fromQuote ? `Convertir cotización ${fromQuote.folio}` : 'Configurador de prenda'}</h1>
+      <p>{fromQuote
+        ? 'Revisa la configuración de la cotización, captura el anticipo y confirma el pedido.'
+        : 'Captura la prenda y revisa el pedido o la cotización con el cliente.'}</p>
+    </header>
     <ol className="stepper" aria-label="Pasos de configuración">
       {steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} data-done={index < step || undefined}>
-        {index < step && !saving
+        {index < step && !disabledAll
           // Los pasos anteriores se pueden revisar; para avanzar se valida con Continuar.
           ? <button type="button" className="step-link" onClick={() => selectStep(index)}>
             <span className="step-number"><Icon name="check" /></span><span>{label}</span>
@@ -282,7 +433,7 @@ export function Configurator({ customers, initialCustomer, initialDraft, initial
     <div className="config-grid">
       <form className="card editor" noValidate onSubmit={submit}>
         <h2 ref={stepTitle} tabIndex={-1}>{steps[step]}</h2>
-        <fieldset disabled={saving}>
+        <fieldset disabled={disabledAll}>
         {step === 0 && <>
           {presets.length > 0 && <div className="templates" aria-label="Plantillas del taller">
             <span>Aplicar plantilla</span>
@@ -419,6 +570,50 @@ export function Configurator({ customers, initialCustomer, initialDraft, initial
               </ul>
               : 'Sin bordado'}</dd>
           </dl>
+
+          {suggestion && <section className="workflow-card inset" aria-labelledby="suggested-price-heading">
+            <div className="section-heading">
+              <h3 id="suggested-price-heading">Precio sugerido: {money.format(suggestion.unitPriceCents / 100)}</h3>
+              {suggestion.unitPriceCents > 0 && <button type="button" className="button button-secondary"
+                onClick={() => { setPrice((suggestion.unitPriceCents / 100).toFixed(2)); setSaleIssue(undefined) }}>
+                Usar sugerido
+              </button>}
+            </div>
+            <div className="table-wrap">
+              <table className="embroidery-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Concepto</th>
+                    <th scope="col" className="numeric-cell">Unitario</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {effectiveBreakdown.map((line, index) => <tr key={`${line.concepto}-${index}`}>
+                    <td>{line.concepto}</td>
+                    <td className="numeric-cell">{money.format(line.centavos / 100)}</td>
+                  </tr>)}
+                </tbody>
+              </table>
+            </div>
+          </section>}
+
+          {fromQuote && !fromQuote.customerId && fromQuote.prospectName && !customerId && onRegisterProspect &&
+            <section className="workflow-card inset" aria-labelledby="prospect-convert-heading">
+              <h3 id="prospect-convert-heading">Cotización de prospecto</h3>
+              <p className="hint">Registra primero a <strong>{fromQuote.prospectName}</strong> ({fromQuote.prospectPhone}) como cliente para confirmar el pedido, o elige un cliente ya registrado.</p>
+              <button type="button" className="button button-secondary" disabled={registeringProspect}
+                onClick={() => void handleRegisterProspect()}>
+                <Icon name="plus" />{registeringProspect ? 'Registrando cliente…' : 'Registrar cliente con los datos del prospecto'}
+              </button>
+            </section>}
+
+          {pendingOrderFolio && onRetryAcceptQuote && <section className="workflow-card inset" role="alert">
+            <p className="field-error">El pedido {pendingOrderFolio} ya se confirmó, pero no se pudo asociar la cotización.</p>
+            <button type="button" className="button" onClick={() => void onRetryAcceptQuote()}>
+              Reintentar asociar cotización
+            </button>
+          </section>}
+
           <section className="workflow-card inset" aria-labelledby="quote-heading">
             <h3 id="quote-heading">Cuenta del pedido</h3>
             <div className="field"><label htmlFor="sale-customer">Cliente</label>
@@ -447,12 +642,60 @@ export function Configurator({ customers, initialCustomer, initialDraft, initial
               onChange={(event) => { setApproved(event.target.checked); setSaleIssue(undefined) }} /> El cliente aprobó la configuración y el importe.</label>
             {saleIssue && <p id="sale-error" className="field-error" role="alert">{saleIssue.message}</p>}
           </section>
+
+          {quoteMode && onSaveQuote && !fromQuote && <section className="workflow-card inset" aria-labelledby="save-quote-heading">
+            <h3 id="save-quote-heading">Guardar cotización</h3>
+            <div className="preview-actions" role="group" aria-label="Destinatario de la cotización">
+              <button type="button" className="button button-secondary" aria-pressed={recipientKind === 'customer'}
+                onClick={() => { setRecipientKind('customer'); setQuoteIssue('') }}>Cliente existente</button>
+              <button type="button" className="button button-secondary" aria-pressed={recipientKind === 'prospect'}
+                onClick={() => { setRecipientKind('prospect'); setQuoteIssue('') }}>Prospecto</button>
+            </div>
+            {recipientKind === 'customer'
+              ? <p className="hint">{customerId
+                ? `Se guardará para ${customers.find(({ id }) => id === customerId)?.name ?? 'el cliente seleccionado'}.`
+                : 'Elige un cliente en la lista superior o cambia a «Prospecto».'}</p>
+              : <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="quote-prospect-name">Nombre del prospecto</label>
+                  <input id="quote-prospect-name" value={prospectName} maxLength={100}
+                    onChange={(event) => { setProspectName(event.target.value); setQuoteIssue('') }} />
+                </div>
+                <div className="field">
+                  <label htmlFor="quote-prospect-phone">Teléfono (10 dígitos)</label>
+                  <input id="quote-prospect-phone" type="tel" value={prospectPhone} maxLength={20}
+                    onChange={(event) => { setProspectPhone(event.target.value); setQuoteIssue('') }} />
+                </div>
+              </div>}
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="quote-valid-days">Vigencia (días)</label>
+                <input id="quote-valid-days" type="number" min={1} max={365} value={validDays}
+                  onChange={(event) => { setValidDays(event.target.value); setQuoteIssue('') }} />
+              </div>
+            </div>
+            {quoteIssue && <p className="field-error" role="alert">{quoteIssue}</p>}
+            <div className="preview-actions">
+              <button type="button" className="button" disabled={savingQuote} onClick={() => void handleSaveQuote()}>
+                {savingQuote ? 'Guardando cotización…' : 'Confirmar cotización'}
+              </button>
+              <button type="button" className="button button-secondary" disabled={savingQuote}
+                onClick={() => { setQuoteMode(false); setQuoteIssue('') }}>Cancelar</button>
+            </div>
+          </section>}
         </>}
         <div className="form-actions">
           {step > 0 && <button className="button button-secondary" type="button" onClick={() => selectStep(step - 1)}>Volver</button>}
           {step < steps.length - 1
             ? <button className="button" type="submit">Continuar <Icon name="arrow" /></button>
-            : <button className="button" type="submit">{saving ? 'Guardando pedido…' : 'Confirmar pedido'} <Icon name="check" /></button>}
+            : <>
+              {onSaveQuote && !fromQuote && <button className="button button-secondary" type="button"
+                aria-expanded={quoteMode}
+                onClick={() => { setQuoteMode((open) => !open); setQuoteIssue('') }}>
+                <Icon name="orders" />Guardar cotización
+              </button>}
+              <button className="button" type="submit">{saving ? 'Guardando pedido…' : 'Confirmar pedido'} <Icon name="check" /></button>
+            </>}
         </div>
         </fieldset>
       </form>

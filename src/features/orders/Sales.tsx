@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { DstDesign } from '../../domain/dst'
 import { embroideryZoneLabels, type Order, type SheetEmbroideryItem } from '../../domain/orders'
+import { quoteStatus, quoteStatusLabels, type DisplayQuoteStatus, type QuoteRecord } from '../../domain/quotes'
 import { DstPreview } from '../../ui/DstPreview'
 import { threadTone } from '../../ui/garmentShape'
 import { matchesSearch, money } from '../../lib/format'
@@ -52,44 +53,115 @@ const balanceFilters = [
   { value: 'pagado', label: 'Pagados' },
 ] as const
 
-export function Sales({ orders }: { orders: Order[] }) {
+const quoteStatusFilters: readonly { value: '' | DisplayQuoteStatus; label: string }[] = [
+  { value: '', label: 'Todas' },
+  { value: 'open', label: 'Abiertas' },
+  { value: 'expired', label: 'Vencidas' },
+  { value: 'accepted', label: 'Aceptadas' },
+  { value: 'cancelled', label: 'Canceladas' },
+]
+
+function formatValidDate(isoDate: string) {
+  const parsed = new Date(`${isoDate}T12:00:00`)
+  return Number.isNaN(parsed.getTime()) ? isoDate : day.format(parsed)
+}
+
+export function Sales({ orders, quotes = [] }: { orders: Order[]; quotes?: QuoteRecord[] }) {
   const [query, setQuery] = useState('')
+  const [quoteQuery, setQuoteQuery] = useState('')
+  const [quoteFilter, setQuoteFilter] = useState<'' | DisplayQuoteStatus>('')
   const [params, setParams] = useSearchParams()
+  const tab = params.get('vista') === 'cotizaciones' ? 'quotes' : 'orders'
   const balance = balanceFilters.find(({ value }) => value === params.get('saldo'))?.value ?? ''
   const visible = orders.filter((order) => matchesSearch(`${order.id} ${order.customer}`, query) &&
     (balance === 'pendiente' ? order.balance > 0 : balance === 'pagado' ? order.balance === 0 : true))
   const pending = orders.reduce((total, order) => total + Math.round(order.balance * 100), 0)
 
+  const quotesWithStatus = quotes.map((quote) => ({ quote, status: quoteStatus(quote.status, quote.validUntil) }))
+  const visibleQuotes = quotesWithStatus.filter(({ quote, status }) => {
+    const contact = quote.customerName ?? quote.prospectName ?? ''
+    return matchesSearch(`${quote.folio} ${contact}`, quoteQuery) && (!quoteFilter || status === quoteFilter)
+  })
+
+  function selectTab(next: 'orders' | 'quotes') {
+    setParams(next === 'quotes' ? { vista: 'cotizaciones' } : {}, { replace: true })
+  }
+
   return <>
-    <header className="page-heading"><h1 tabIndex={-1}>Pedidos y ventas</h1><p>Consulta anticipos, saldos y el estado de cada pedido.</p></header>
+    <header className="page-heading"><h1 tabIndex={-1}>Pedidos y ventas</h1><p>Consulta anticipos, saldos, cotizaciones y el estado de cada pedido.</p></header>
     <section className="card workflow-card" aria-labelledby="sales-title">
       <div className="section-heading">
-        <h2 id="sales-title">Pedidos registrados</h2>
-        <Link className="button" to="/pedidos/configurador"><Icon name="plus" />Nuevo pedido</Link>
+        <h2 id="sales-title">{tab === 'orders' ? 'Pedidos registrados' : 'Cotizaciones'}</h2>
+        <Link className="button" to="/pedidos/configurador"><Icon name="plus" />{tab === 'orders' ? 'Nuevo pedido' : 'Nueva cotización'}</Link>
       </div>
-      <div className="list-toolbar">
-        <div className="field"><label htmlFor="sale-search">Buscar por folio o cliente</label>
-          <input id="sale-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </div>
-        <div className="preview-actions" role="group" aria-label="Filtrar por saldo">
-          {balanceFilters.map((filter) => <button key={filter.value} type="button" className="button button-secondary"
-            aria-pressed={balance === filter.value} onClick={() => setParams(filter.value ? { saldo: filter.value } : {}, { replace: true })}>
-            {filter.label}
-          </button>)}
-        </div>
+      <div className="preview-actions" role="group" aria-label="Sección de ventas">
+        <button type="button" className="button button-secondary" aria-pressed={tab === 'orders'}
+          onClick={() => selectTab('orders')}>Pedidos ({orders.length})</button>
+        <button type="button" className="button button-secondary" aria-pressed={tab === 'quotes'}
+          onClick={() => selectTab('quotes')}>Cotizaciones ({quotes.length})</button>
       </div>
-      <p className="hint list-summary" role="status">
-        {visible.length} {visible.length === 1 ? 'pedido' : 'pedidos'}{pending > 0 && ` · ${money.format(pending / 100)} por cobrar en total`}
-      </p>
-      {visible.length ? <ul className="record-list">{visible.map((order) => <li key={order.id}>
-        <Link className="order-row" to={`/pedidos/${order.id}`}>
-          <span className="order-row-main"><strong>{order.id}</strong><span>{order.customer}</span></span>
-          <span className="order-row-detail">{order.garment}{order.sale && ` · ${day.format(new Date(order.sale.approvedAt))}`}</span>
-          <span className="order-row-tags"><StageTag stage={order.stage} />
-            <span className={order.balance ? 'tag tag-empty' : 'tag'}>{order.balance ? `Saldo ${money.format(order.balance)}` : 'Pagado'}</span></span>
-          <Icon name="chevron" />
-        </Link>
-      </li>)}</ul> : <p className="hint">No se encontraron pedidos con esos filtros.</p>}
+      {tab === 'orders' ? <>
+        <div className="list-toolbar">
+          <div className="field"><label htmlFor="sale-search">Buscar por folio o cliente</label>
+            <input id="sale-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </div>
+          <div className="preview-actions" role="group" aria-label="Filtrar por saldo">
+            {balanceFilters.map((filter) => <button key={filter.value} type="button" className="button button-secondary"
+              aria-pressed={balance === filter.value} onClick={() => setParams(filter.value ? { saldo: filter.value } : {}, { replace: true })}>
+              {filter.label}
+            </button>)}
+          </div>
+        </div>
+        <p className="hint list-summary" role="status">
+          {visible.length} {visible.length === 1 ? 'pedido' : 'pedidos'}{pending > 0 && ` · ${money.format(pending / 100)} por cobrar en total`}
+        </p>
+        {visible.length ? <ul className="record-list">{visible.map((order) => <li key={order.id}>
+          <Link className="order-row" to={`/pedidos/${order.id}`}>
+            <span className="order-row-main"><strong>{order.id}</strong><span>{order.customer}</span></span>
+            <span className="order-row-detail">{order.garment}{order.sale && ` · ${day.format(new Date(order.sale.approvedAt))}`}</span>
+            <span className="order-row-tags"><StageTag stage={order.stage} />
+              <span className={order.balance ? 'tag tag-empty' : 'tag'}>{order.balance ? `Saldo ${money.format(order.balance)}` : 'Pagado'}</span></span>
+            <Icon name="chevron" />
+          </Link>
+        </li>)}</ul> : <p className="hint">No se encontraron pedidos con esos filtros.</p>}
+      </> : <>
+        <div className="list-toolbar">
+          <div className="field"><label htmlFor="quote-search">Buscar por folio, cliente o prospecto</label>
+            <input id="quote-search" type="search" value={quoteQuery} onChange={(event) => setQuoteQuery(event.target.value)} />
+          </div>
+          <div className="preview-actions" role="group" aria-label="Filtrar cotizaciones por estado">
+            {quoteStatusFilters.map((filter) => <button key={filter.value} type="button" className="button button-secondary"
+              aria-pressed={quoteFilter === filter.value} onClick={() => setQuoteFilter(filter.value)}>
+              {filter.label}
+            </button>)}
+          </div>
+        </div>
+        <p className="hint list-summary" role="status">
+          {visibleQuotes.length} {visibleQuotes.length === 1 ? 'cotización' : 'cotizaciones'}
+        </p>
+        {visibleQuotes.length ? <ul className="record-list">{visibleQuotes.map(({ quote, status }) => {
+          const contact = quote.customerName ?? quote.prospectName ?? 'Prospecto'
+          const total = money.format((quote.unitPriceCents * quote.quantity) / 100)
+          return <li key={quote.folio}>
+            <Link className="order-row" to={`/cotizaciones/${encodeURIComponent(quote.folio)}`}>
+              <span className="order-row-main">
+                <strong>{quote.folio}</strong>
+                <span>{contact}{!quote.customerId ? ' (Prospecto)' : ''}</span>
+              </span>
+              <span className="order-row-detail">
+                {quote.draft.garment} · {quote.quantity} pieza(s) · Vigente hasta {formatValidDate(quote.validUntil)}
+              </span>
+              <span className="order-row-tags">
+                <span className="tag">{total}</span>
+                <span className={status === 'open' || status === 'accepted' ? 'tag' : 'tag tag-empty'} data-quote-status={status}>
+                  {quoteStatusLabels[status]}
+                </span>
+              </span>
+              <Icon name="chevron" />
+            </Link>
+          </li>
+        })}</ul> : <p className="hint">No se encontraron cotizaciones con esos filtros.</p>}
+      </>}
     </section>
   </>
 }

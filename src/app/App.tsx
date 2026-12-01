@@ -13,6 +13,7 @@ const InventoryPage = lazy(() => import('../features/inventory/InventoryPage').t
 const ConfiguratorPage = lazy(() => import('../features/orders/OrderPages').then((m) => ({ default: m.ConfiguratorPage })))
 const OrderPage = lazy(() => import('../features/orders/OrderPages').then((m) => ({ default: m.OrderPage })))
 const SalesPage = lazy(() => import('../features/orders/OrderPages').then((m) => ({ default: m.SalesPage })))
+const QuoteDetailPage = lazy(() => import('../features/orders/QuoteDetailPage').then((m) => ({ default: m.QuoteDetailPage })))
 const ProductionPage = lazy(() => import('../features/production/ProductionPage').then((m) => ({ default: m.ProductionPage })))
 
 function WorkshopRoutes({ client, membership, controls }: {
@@ -31,10 +32,11 @@ function WorkshopRoutes({ client, membership, controls }: {
     <Routes>
       <Route path="/" element={<DashboardPage {...data} canSell={canSell} canProduce={canProduce} />} />
       <Route path="/clientes" element={guard('/clientes', 'Clientes del taller', <CustomersPage {...data} />)} />
-      <Route path="/inventario" element={guard('/inventario', 'Inventario y catálogos', <InventoryPage {...data} canEdit={role === 'admin'} />)} />
+      <Route path="/inventario" element={lazyPage('Inventario y catálogos', <InventoryPage {...data} role={role} canEdit={role === 'admin'} />)} />
       <Route path="/pedidos" element={guard('/pedidos', 'Pedidos y ventas', <SalesPage {...data} />)} />
       <Route path="/pedidos/configurador" element={guard('/pedidos', 'Configurador de prenda', <ConfiguratorPage {...data} />)} />
       <Route path="/pedidos/:id" element={guard('/pedidos', 'Detalle del pedido', <OrderPage {...data} canSell />)} />
+      <Route path="/cotizaciones/:folio" element={guard('/pedidos', 'Cotización', <QuoteDetailPage {...data} />)} />
       <Route path="/produccion" element={guard('/produccion', 'Órdenes de producción', <ProductionPage {...data} canSell={canSell} />)} />
       <Route path="/fichas/:id" element={lazyPage('Ficha técnica de producción', <OrderPage {...data} canSell={canSell} sheet />)} />
       <Route path="/cuenta" element={<AccountPage client={client} role={roleLabels[role]} workshop={membership.name} />} />
