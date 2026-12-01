@@ -104,6 +104,8 @@ Las migraciones de `supabase/migrations/` se aplican en orden. Crean el taller `
 
 Para probar los permisos, ejecuta un archivo de `tests/sql/` en SQL Editor después de las migraciones. Cada prueba crea cuentas temporales y deshace todo al final.
 
+`supabase/seed_demo.sql` carga datos ficticios para demostraciones: telas e hilos con existencias, los bordados Tira Meridana, Tira 301 y Estrella de mar, 8 clientes y 10 pedidos en todas las etapas. Usa las mismas funciones que la web y no duplica nada si se ejecuta otra vez.
+
 [`docs/BASE_DE_DATOS.md`](docs/BASE_DE_DATOS.md) contiene el diagrama entidad-relación, el diccionario de datos, los permisos por rol y las funciones de negocio.
 
 ## Estado y pendientes
