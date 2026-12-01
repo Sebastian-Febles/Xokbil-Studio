@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  blankDraft, blockThreads, groupWidth, setBlockThread, parseCents, quoteOrder, stageCounts, validateStep, type Draft, type Order, type OrderCatalog,
+  blankDraft, blockThreads, draftEmbroideries, groupWidth, setBlockThread, parseCents, quoteOrder, stageCounts, validateStep,
+  type Draft, type Order, type OrderCatalog,
 } from '../src/domain/orders.ts'
 import { orderConfirmation, threadLabel, toDraft } from '../src/features/orders/orderData.ts'
 
@@ -124,4 +125,48 @@ test('la confirmación manda los hilos por bloque y la ficha los recupera', () =
     { block: 1, threadId: 'a', threadName: 'Azul' }, { block: 2, threadId: 'r', threadName: 'Rojo' }, { block: 3, threadId: 'a' },
   ] })
   assert.equal(restored.blockThreadIds, 'r,a')
+})
+
+test('un borrador viejo con designId se convierte en bordado por zona', () => {
+  const converted = draftEmbroideries({ ...classic, placement: 'Espalda', blockThreadIds: 'thread-2' })
+  assert.deepEqual(converted, [{
+    zone: 'back-center', designId: 'design-1', threadIds: ['thread-1', 'thread-2'], repeat: '1', mirror: false,
+  }])
+  assert.deepEqual(draftEmbroideries(blankDraft), [])
+})
+
+test('el paso de bordado valida zonas únicas, repeticiones y bloques por zona', () => {
+  const multiCatalog: OrderCatalog = {
+    fabrics: [{ id: 'fabric-1', name: 'Lino blanco', colorHex: '#F7F5EE' }],
+    embroideries: [
+      { id: 'meridana', name: 'Tira Meridana', blocks: 3, stitches: 8626 },
+      { id: 'tira-301', name: 'Tira 301', blocks: 1 },
+    ],
+    threads: [{ id: 'azul', name: 'Azul' }, { id: 'rojo', name: 'Rojo' }],
+  }
+  const valid: Draft = {
+    ...blankDraft,
+    fabricId: 'fabric-1',
+    embroideries: [
+      { zone: 'front-left-strip', designId: 'meridana', threadIds: ['azul', 'rojo', 'azul'], repeat: '1', mirror: false },
+      { zone: 'front-right-strip', designId: 'meridana', threadIds: ['azul', 'rojo', 'azul'], repeat: '1', mirror: true },
+      { zone: 'collar', designId: 'tira-301', threadIds: ['azul'], repeat: '3', mirror: false },
+    ],
+  }
+  assert.equal(validateStep(valid, 2, multiCatalog), undefined)
+  assert.equal(validateStep({ ...valid, embroideries: [valid.embroideries![0], valid.embroideries![0]] }, 2, multiCatalog)?.field, 'embroideries')
+  assert.equal(validateStep({
+    ...valid, embroideries: [{ zone: 'collar', designId: 'meridana', threadIds: ['azul', 'rojo'], repeat: '1', mirror: false }],
+  }, 2, multiCatalog)?.field, 'embroideries')
+  assert.equal(validateStep({
+    ...valid, embroideries: [{ zone: 'collar', designId: 'tira-301', threadIds: ['azul'], repeat: '21', mirror: false }],
+  }, 2, multiCatalog)?.field, 'embroideries')
+  assert.equal(validateStep({
+    ...valid, pockets: 'Sin bolsas', embroideries: [{ zone: 'pockets', designId: 'tira-301', threadIds: ['azul'], repeat: '1', mirror: false }],
+  }, 2, multiCatalog)?.field, 'embroideries')
+  const payload = orderConfirmation('taller', 'cliente', valid, '1200', '400').p_garment
+  assert.equal('designId' in payload, false, 'no mezcla claves antiguas con embroideries')
+  assert.equal('placement' in payload, false)
+  assert.equal(Array.isArray((payload as { embroideries?: unknown[] }).embroideries), true)
+  assert.equal((payload as { embroideries: unknown[] }).embroideries.length, 3)
 })

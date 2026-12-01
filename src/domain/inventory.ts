@@ -4,6 +4,8 @@
 export type InventoryKind = 'fabrics' | 'threads' | 'embroideries'
 export type InventoryItem = {
   id: string; code: string; name: string; meters?: number; spools?: number
+  /** Color real hexadecimal (#RRGGBB) de la tela o del hilo, usado en el dibujo de la prenda. */
+  colorHex?: string
   /** Rutas en Supabase Storage de la imagen de referencia y del archivo .DST de un bordado. */
   referencePath?: string; dstPath?: string
   /** Datos leídos del .DST al cargarlo: puntadas, bloques de color y tamaño en mm. */

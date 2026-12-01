@@ -16,8 +16,8 @@ function Metric({ icon, label, value, to }: { icon: IconName; label: string; val
     : <article className="card metric">{content}</article>
 }
 
-export function Dashboard({ orders, canSell, canProduce }: {
-  orders: Order[]; canSell: boolean; canProduce: boolean
+export function Dashboard({ orders, canSell, canProduce, openQuotes = 0, finishedStock = 0 }: {
+  orders: Order[]; canSell: boolean; canProduce: boolean; openQuotes?: number; finishedStock?: number
 }) {
   const totals = stageCounts(orders)
   const recent = (canProduce ? orders : orders.filter(({ sale }) => sale)).slice()
@@ -50,6 +50,8 @@ export function Dashboard({ orders, canSell, canProduce }: {
       <Metric icon="check" label="Listas para entrega" value={totals.ready} to={canProduce ? '/produccion?etapa=Listo+para+entrega' : undefined} />
       {canSell && <Metric icon="wallet" label="Saldo por cobrar"
         value={money.format(orders.reduce((sum, order) => sum + Math.round(order.balance * 100), 0) / 100)} to="/pedidos?saldo=pendiente" />}
+      {canSell && <Metric icon="orders" label="Cotizaciones abiertas" value={openQuotes} to="/pedidos?vista=cotizaciones" />}
+      <Metric icon="box" label="Prendas en existencia" value={finishedStock} to="/inventario?tab=prendas" />
     </div>
     <section className="card recent" aria-labelledby="recent-title">
       <div className="section-heading">

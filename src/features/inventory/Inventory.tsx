@@ -1,20 +1,27 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import type { WorkshopRole } from '../../auth/WorkshopAccess'
 import type { DstDesign } from '../../domain/dst'
 import { imageAccept, type EmbroideryFileKind } from '../../domain/embroideryFiles'
+import type { FinishedGarment, FinishedMovement, ParsedFinishedGarment, ParsedFinishedMovement } from '../../domain/finishedGarments'
+import type { Customer } from '../../domain/orders'
+import type { PriceList } from '../../domain/quotes'
 import { DstPreview, dstFacts } from '../../ui/DstPreview'
 import {
   adjustmentNoteLimit, adjustmentReasons, inventoryLimits, inventoryStock, matchesInventoryStock, parseAdjustment,
   parseInventoryFields, type AdjustmentReason, type InventoryAdjustment, type InventoryCatalog, type InventoryFields, type InventoryIssue, type InventoryItem, type InventoryKind, type InventoryStockFilter,
 } from '../../domain/inventory'
 import { matchesSearch } from '../../lib/format'
+import { fabricTone, threadTone } from '../../ui/garmentShape'
 import { Icon, type IconName } from '../../ui/visuals'
+import { FinishedGarmentsPanel, type MoveResult } from './FinishedGarmentsPanel'
+import { PriceListPanel } from './PriceListPanel'
 
 const categories = [
   { key: 'fabrics', label: 'Telas', newLabel: 'Nueva tela', icon: 'layers' },
   { key: 'threads', label: 'Hilos', newLabel: 'Nuevo hilo', icon: 'sew' },
   { key: 'embroideries', label: 'Bordados', newLabel: 'Nuevo bordado', icon: 'stitch' },
 ] as const satisfies ReadonlyArray<{ key: InventoryKind; label: string; newLabel: string; icon: IconName }>
-type Category = (typeof categories)[number]
 
 const meters = new Intl.NumberFormat('es-MX', { style: 'unit', unit: 'meter', maximumFractionDigits: 3 })
 const stockLabels: Partial<Record<InventoryKind, string>> = {
@@ -31,6 +38,9 @@ export type InventoryEditor = {
     InventoryResult | Promise<InventoryResult>
   /** Últimas correcciones de existencia de una tela o un hilo. */
   history?: (item: InventoryItem) => Promise<InventoryAdjustment[]>
+  /** Cambia el color hexadecimal de una tela o un hilo. */
+  setColor?: (kind: 'fabrics' | 'threads', item: InventoryItem, colorHex: string | null) =>
+    InventoryResult | Promise<InventoryResult>
 }
 
 const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
@@ -94,8 +104,35 @@ function focusLater(id: string) {
 
 const fileLabels: Record<EmbroideryFileKind, string> = { reference: 'la imagen de referencia', dst: 'el archivo DST' }
 
-export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalog; editor?: InventoryEditor; files?: EmbroideryFiles }) {
-  const [category, setCategory] = useState<Category>(categories[0])
+type InventoryTab = InventoryKind | 'finished' | 'prices'
+
+export function Inventory({
+  catalog, editor, files, role = editor ? 'admin' : 'production',
+  finishedGarments = [], customers = [], onCreateFinished, onMoveFinished, loadFinishedMovements,
+  priceList = null, onSavePriceList,
+}: {
+  catalog: InventoryCatalog
+  editor?: InventoryEditor
+  files?: EmbroideryFiles
+  role?: WorkshopRole
+  finishedGarments?: FinishedGarment[]
+  customers?: Customer[]
+  onCreateFinished?: (input: ParsedFinishedGarment) => Promise<{ id: string } | { message: string }>
+  onMoveFinished?: (item: FinishedGarment, movement: ParsedFinishedMovement) => Promise<MoveResult>
+  loadFinishedMovements?: (itemId: string) => Promise<FinishedMovement[]>
+  priceList?: PriceList | null
+  onSavePriceList?: (list: PriceList) => Promise<void>
+}) {
+  const [params, setParams] = useSearchParams()
+  const initialTab = (): InventoryTab => {
+    const requested = params.get('tab')
+    if (requested === 'prendas') return 'finished'
+    if (requested === 'precios' && onSavePriceList) return 'prices'
+    if (role === 'counter') return 'finished'
+    return 'fabrics'
+  }
+  const [tab, setTab] = useState<InventoryTab>(initialTab)
+  const category = categories.find(({ key }) => key === tab) ?? categories[0]
   const [query, setQuery] = useState('')
   const [stockFilter, setStockFilter] = useState<InventoryStockFilter>('all')
   const [editing, setEditing] = useState<Editing>()
@@ -110,6 +147,26 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
     matchesInventoryStock(kind, item, stockFilter) && (matchesSearch(item.name, query) || matchesSearch(item.code, query)))
   // Si otra cuenta cambió el registro, el formulario se vuelve a abrir con los datos vigentes.
   const editingItem = editing?.mode === 'edit' ? items.find(({ id }) => id === editing.item.id) ?? editing.item : undefined
+
+  useEffect(() => {
+    const requested = params.get('tab')
+    if (requested === 'prendas') setTab('finished')
+    else if (requested === 'precios' && onSavePriceList) setTab('prices')
+  }, [params, onSavePriceList])
+
+  function chooseTab(next: InventoryTab) {
+    setTab(next)
+    setQuery('')
+    setStockFilter('all')
+    setEditing(undefined)
+    setProblem(undefined)
+    setNotice('')
+    setFilesOpen(undefined)
+    setFileProblem('')
+    if (next === 'finished') setParams({ tab: 'prendas' }, { replace: true })
+    else if (next === 'prices') setParams({ tab: 'precios' }, { replace: true })
+    else setParams({}, { replace: true })
+  }
 
   function close(focusId: string) {
     setEditing(undefined)
@@ -214,6 +271,25 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
   }
 
   const imageOf = (item: InventoryItem) => item.referencePath ? files?.images[item.referencePath] : undefined
+  const colorOf = (item: InventoryItem) =>
+    kind === 'fabrics' ? fabricTone(item.name, item.colorHex).fill
+      : kind === 'threads' ? threadTone(item.name, item.colorHex).fill : undefined
+
+  async function pickColor(item: InventoryItem, colorHex: string) {
+    if (!editor?.setColor || kind === 'embroideries' || saving) return
+    setSaving(true)
+    setProblem(undefined)
+    setNotice('')
+    try {
+      const result = await editor.setColor(kind, item, colorHex)
+      if ('message' in result) setProblem({ field: 'form', message: result.message })
+      else setNotice(`Color de ${result.item.name} guardado (${result.item.colorHex}).`)
+    } catch {
+      setProblem({ field: 'form', message: 'No pudimos guardar el color. Revisa tu conexión e intenta de nuevo.' })
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const filesPanel = (item: InventoryItem) => {
     const image = imageOf(item)
@@ -300,20 +376,34 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
       : 'Consulta los materiales y diseños del taller.'}</p></header>
     <section className="card workflow-card inventory" aria-labelledby="catalog-title">
       <div className="section-heading"><h2 id="catalog-title">Catálogo de materiales y diseños</h2>
-        {editor && <button id="inventory-new" type="button" className="button button-secondary" disabled={saving}
+        {editor && tab !== 'finished' && tab !== 'prices' && <button id="inventory-new" type="button" className="button button-secondary" disabled={saving}
           aria-expanded={editing?.mode === 'new'} onClick={() => editing?.mode === 'new' ? close('inventory-new') : open({ mode: 'new' })}>
           <Icon name="plus" />{category.newLabel}
         </button>}
       </div>
       <div className="preview-actions" role="group" aria-label="Categoría del catálogo">
         {categories.map((item) => <button key={item.key} type="button" className="button button-secondary" disabled={saving}
-          aria-pressed={kind === item.key} onClick={() => {
-            setCategory(item); setQuery(''); setStockFilter('all'); setEditing(undefined); setProblem(undefined); setNotice('')
-            setFilesOpen(undefined); setFileProblem('')
-          }}>
+          aria-pressed={tab === item.key} onClick={() => chooseTab(item.key)}>
           <Icon name={item.icon} />{item.label}
         </button>)}
+        {onMoveFinished && loadFinishedMovements && <button type="button" className="button button-secondary" disabled={saving}
+          aria-pressed={tab === 'finished'} onClick={() => chooseTab('finished')}>
+          <Icon name="box" />Prendas terminadas
+        </button>}
+        {onSavePriceList && <button type="button" className="button button-secondary" disabled={saving}
+          aria-pressed={tab === 'prices'} onClick={() => chooseTab('prices')}>
+          <Icon name="wallet" />Precios
+        </button>}
       </div>
+      {tab === 'finished' && onMoveFinished && loadFinishedMovements ? <FinishedGarmentsPanel
+        items={finishedGarments}
+        catalog={catalog}
+        customers={customers}
+        role={role}
+        onCreate={onCreateFinished}
+        onMove={onMoveFinished}
+        loadMovements={loadFinishedMovements}
+      /> : tab === 'prices' && onSavePriceList ? <PriceListPanel priceList={priceList} onSave={onSavePriceList} /> : <>
       {editing?.mode === 'new' && form}
       <div className="list-toolbar">
         <div className="field inventory-search"><label htmlFor="catalog-search">Buscar por nombre o clave</label>
@@ -330,6 +420,7 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
         </div>}
       </div>
       <p role="status" className="hint">{notice}</p>
+      {!editing && problem?.field === 'form' && <p className="field-error" role="alert">{problem.message}</p>}
       {visible.length
         ? <ul className="record-list">
           {visible.map((item) => <li key={item.id}>
@@ -337,7 +428,19 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
               {imageOf(item)
                 ? <img className="design-thumb" src={imageOf(item)} alt="" loading="lazy" decoding="async" />
                 : <span className="icon-tile"><Icon name={category.icon} /></span>}
-              <span className="inventory-name"><strong>{item.name}</strong><span className="inventory-code">Clave {item.code}</span></span>
+              <span className="inventory-name">
+                <strong>{item.name}</strong>
+                <span className="inventory-code">
+                  Clave {item.code}
+                  {kind !== 'embroideries' && <> · <span className="material-swatch" style={{ background: colorOf(item) }} aria-hidden="true" /> {item.colorHex ?? 'Color automático'}</>}
+                </span>
+              </span>
+              {kind !== 'embroideries' && editor?.setColor && <label className="color-picker-field">
+                <span className="sr-only">Color de {item.name}</span>
+                <input type="color" value={colorOf(item) ?? '#ffffff'} disabled={saving}
+                  aria-label={`Color de ${item.name}`}
+                  onChange={(event) => void pickColor(item, event.target.value)} />
+              </label>}
               {stockTag(kind, item)}
               {kind === 'embroideries' && files && <span className={item.dstPath ? 'tag' : 'tag tag-empty'}>
                 {!item.dstPath ? 'Sin DST'
@@ -361,6 +464,7 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
         : <p className="hint">{items.length ? 'No hay registros que coincidan con la búsqueda y los filtros.' : 'Todavía no hay registros en esta categoría.'}</p>}
       {!editor && <p className="hint">Solo Administración puede dar de alta materiales o corregir existencias.</p>}
       {!files?.upload && kind === 'embroideries' && fileProblem && <p className="field-error" role="alert">{fileProblem}</p>}
+      </>}
     </section>
   </>
 }

@@ -7,6 +7,7 @@ export const inventoryTables = { fabrics: 'fabrics', threads: 'threads', embroid
 export const stockColumns = { fabrics: 'stock_meters', threads: 'stock_spools' } as const
 export type InventoryRow = {
   id: string; code: string; name: string; stock_meters?: number | string; stock_spools?: number
+  color_hex?: string | null
   reference_path?: string | null; dst_path?: string | null
   stitch_count?: number | null; color_blocks?: number | null; width_mm?: number | string | null; height_mm?: number | string | null
 }
@@ -14,13 +15,13 @@ export type InventoryRow = {
 export function inventoryColumns(kind: InventoryKind) {
   return kind === 'embroideries'
     ? 'id,code,name,reference_path,dst_path,stitch_count,color_blocks,width_mm,height_mm'
-    : `id,code,name,${stockColumns[kind]}`
+    : `id,code,name,${stockColumns[kind]},color_hex`
 }
 
 export function toInventoryItem(kind: InventoryKind, row: InventoryRow): InventoryItem {
   const item = { id: row.id, code: row.code, name: row.name }
-  if (kind === 'fabrics') return { ...item, meters: Number(row.stock_meters) }
-  if (kind === 'threads') return { ...item, spools: Number(row.stock_spools) }
+  if (kind === 'fabrics') return { ...item, meters: Number(row.stock_meters), colorHex: row.color_hex ?? undefined }
+  if (kind === 'threads') return { ...item, spools: Number(row.stock_spools), colorHex: row.color_hex ?? undefined }
   const dstInfo = row.color_blocks && row.stitch_count ? {
     stitches: row.stitch_count, blocks: row.color_blocks, widthMm: Number(row.width_mm ?? 0), heightMm: Number(row.height_mm ?? 0),
   } : undefined
@@ -53,7 +54,20 @@ export async function correctStock(client: SupabaseClient, workshop: string, kin
   })
   if (error) throw error
   const row = data as { id: string; code: string; name: string; stock: number | string }
-  return toInventoryItem(kind, { id: row.id, code: row.code, name: row.name, [stockColumns[kind]]: row.stock } as InventoryRow)
+  return {
+    ...toInventoryItem(kind, { id: row.id, code: row.code, name: row.name, [stockColumns[kind]]: row.stock } as InventoryRow),
+    colorHex: expected.colorHex,
+  }
+}
+
+/** Asigna o borra el color real hexadecimal (#RRGGBB) de una tela o un hilo. Solo Administración. */
+export async function setMaterialColor(
+  client: SupabaseClient, workshop: string, kind: StockKind, itemId: string, colorHex: string | null,
+) {
+  const { error } = await client.rpc('set_workshop_material_color', {
+    p_workshop: workshop, p_kind: kind, p_item: itemId, p_color: colorHex,
+  })
+  if (error) throw error
 }
 
 type AdjustmentRow = {
