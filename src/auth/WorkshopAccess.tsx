@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { ThemeToggle } from '../ui/ThemeToggle'
 import { WorkshopLogo } from '../ui/WorkshopLogo'
 
 export const roleLabels = {
@@ -19,7 +20,10 @@ type AccessProps = {
 export function AccessScreen({ title, children }: { title: string; children: ReactNode }) {
   return <main className="access-page">
     <section className="card workflow-card access-card" aria-labelledby="access-title">
-      <WorkshopLogo />
+      <div className="access-header">
+        <WorkshopLogo />
+        <ThemeToggle />
+      </div>
       <h1 id="access-title">{title}</h1>
       {children}
     </section>

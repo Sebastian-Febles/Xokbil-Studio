@@ -221,7 +221,7 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
       <h3 id={`design-files-title-${item.id}`}>Archivos de {item.name}</h3>
       <div className="design-files-grid">
         <figure className="design-preview">
-          {image ? <img src={image} alt={`Referencia del bordado ${item.name}`} /> : <span>Sin imagen de referencia</span>}
+          {image ? <img src={image} alt={`Referencia del bordado ${item.name}`} loading="lazy" decoding="async" /> : <span>Sin imagen de referencia</span>}
         </figure>
         <div className="design-files-fields">
           <div className="field"><label htmlFor={`design-reference-${item.id}`}>Imagen de referencia</label>
@@ -335,7 +335,7 @@ export function Inventory({ catalog, editor, files }: { catalog: InventoryCatalo
           {visible.map((item) => <li key={item.id}>
             <div className="inventory-row">
               {imageOf(item)
-                ? <img className="design-thumb" src={imageOf(item)} alt="" />
+                ? <img className="design-thumb" src={imageOf(item)} alt="" loading="lazy" decoding="async" />
                 : <span className="icon-tile"><Icon name={category.icon} /></span>}
               <span className="inventory-name"><strong>{item.name}</strong><span className="inventory-code">Clave {item.code}</span></span>
               {stockTag(kind, item)}
