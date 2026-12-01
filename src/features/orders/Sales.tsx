@@ -191,7 +191,7 @@ export function TechnicalSheet({ order, backTo, embroidery }: { order: Order; ba
           colors={(threadBlocks ?? [{ block: 1, name: thread ?? '' }]).map((item) => item.name ? threadTone(item.name).fill : undefined)}
           label={`Bordado ${design} con los hilos aprobados`} />}
         {(embroidery?.imageUrl || embroidery?.download) && <div className="sheet-design">
-          {embroidery.imageUrl && <img src={embroidery.imageUrl} alt={`Referencia del bordado ${design}`} />}
+          {embroidery.imageUrl && <img src={embroidery.imageUrl} alt={`Referencia del bordado ${design}`} loading="lazy" decoding="async" />}
           {embroidery.download && <button type="button" className="button button-secondary no-print" onClick={() => {
             setDownloadFailed(false)
             embroidery.download?.().catch(() => setDownloadFailed(true))

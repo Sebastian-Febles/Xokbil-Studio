@@ -1,15 +1,19 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Link, Route, Routes } from 'react-router-dom'
 import { AccessScreen, roleLabels, WorkshopAccess, type Membership } from '../auth/WorkshopAccess'
 import { loadSupabaseClient } from '../lib/supabase'
+import { LoadingData } from '../lib/workshopData'
 import { AccountPage } from '../features/account/AccountPage'
-import { CustomersPage } from '../features/customers/CustomersPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
-import { InventoryPage } from '../features/inventory/InventoryPage'
-import { ConfiguratorPage, OrderPage, SalesPage } from '../features/orders/OrderPages'
-import { ProductionPage } from '../features/production/ProductionPage'
 import { canOpen, Notice, WorkshopShell } from './WorkshopShell'
+
+const CustomersPage = lazy(() => import('../features/customers/CustomersPage').then((m) => ({ default: m.CustomersPage })))
+const InventoryPage = lazy(() => import('../features/inventory/InventoryPage').then((m) => ({ default: m.InventoryPage })))
+const ConfiguratorPage = lazy(() => import('../features/orders/OrderPages').then((m) => ({ default: m.ConfiguratorPage })))
+const OrderPage = lazy(() => import('../features/orders/OrderPages').then((m) => ({ default: m.OrderPage })))
+const SalesPage = lazy(() => import('../features/orders/OrderPages').then((m) => ({ default: m.SalesPage })))
+const ProductionPage = lazy(() => import('../features/production/ProductionPage').then((m) => ({ default: m.ProductionPage })))
 
 function WorkshopRoutes({ client, membership, controls }: {
   client: SupabaseClient; membership: Membership; controls: ReactNode
@@ -20,18 +24,19 @@ function WorkshopRoutes({ client, membership, controls }: {
   const data = { client, workshop: membership.id }
   const home = <Link className="button" to="/">Volver al panel</Link>
   const blocked = <Notice title="Sección de otro rol" detail="Tu rol del taller no tiene acceso a esta sección.">{home}</Notice>
-  const guard = (path: string, page: ReactNode) => canOpen(role, path) ? page : blocked
+  const lazyPage = (title: string, page: ReactNode) => <Suspense fallback={<LoadingData title={title} />}>{page}</Suspense>
+  const guard = (path: string, title: string, page: ReactNode) => canOpen(role, path) ? lazyPage(title, page) : blocked
 
   return <WorkshopShell role={role} workshopName={membership.name} controls={controls}>
     <Routes>
       <Route path="/" element={<DashboardPage {...data} canSell={canSell} canProduce={canProduce} />} />
-      <Route path="/clientes" element={guard('/clientes', <CustomersPage {...data} />)} />
-      <Route path="/inventario" element={guard('/inventario', <InventoryPage {...data} canEdit={role === 'admin'} />)} />
-      <Route path="/pedidos" element={guard('/pedidos', <SalesPage {...data} />)} />
-      <Route path="/pedidos/configurador" element={guard('/pedidos', <ConfiguratorPage {...data} />)} />
-      <Route path="/pedidos/:id" element={guard('/pedidos', <OrderPage {...data} canSell />)} />
-      <Route path="/produccion" element={guard('/produccion', <ProductionPage {...data} canSell={canSell} />)} />
-      <Route path="/fichas/:id" element={<OrderPage {...data} canSell={canSell} sheet />} />
+      <Route path="/clientes" element={guard('/clientes', 'Clientes del taller', <CustomersPage {...data} />)} />
+      <Route path="/inventario" element={guard('/inventario', 'Inventario y catálogos', <InventoryPage {...data} canEdit={role === 'admin'} />)} />
+      <Route path="/pedidos" element={guard('/pedidos', 'Pedidos y ventas', <SalesPage {...data} />)} />
+      <Route path="/pedidos/configurador" element={guard('/pedidos', 'Configurador de prenda', <ConfiguratorPage {...data} />)} />
+      <Route path="/pedidos/:id" element={guard('/pedidos', 'Detalle del pedido', <OrderPage {...data} canSell />)} />
+      <Route path="/produccion" element={guard('/produccion', 'Órdenes de producción', <ProductionPage {...data} canSell={canSell} />)} />
+      <Route path="/fichas/:id" element={lazyPage('Ficha técnica de producción', <OrderPage {...data} canSell={canSell} sheet />)} />
       <Route path="/cuenta" element={<AccountPage client={client} role={roleLabels[role]} workshop={membership.name} />} />
       <Route path="*" element={<Notice title="Página fuera del taller" detail="La dirección solicitada no corresponde a una sección disponible.">{home}</Notice>} />
     </Routes>

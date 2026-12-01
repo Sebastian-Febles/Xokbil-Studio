@@ -202,7 +202,7 @@ export function Configurator({ customers, initialCustomer, onConfirm, catalog, p
               <DstPreview path={designEntry.dstPath} load={loadDst} colors={blockColors} label={`Bordado ${design} con los hilos elegidos`} />
             </section>}
             {designImage && <figure className="design-reference">
-              <img src={designImage} alt={`Referencia del bordado ${design}`} />
+              <img src={designImage} alt={`Referencia del bordado ${design}`} loading="lazy" decoding="async" />
               <figcaption>Referencia del diseño {design}. Muéstrala al cliente antes de aprobar.</figcaption>
             </figure>}
           </>}
