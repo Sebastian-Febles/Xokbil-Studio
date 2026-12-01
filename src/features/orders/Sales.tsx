@@ -32,9 +32,9 @@ export function EmbroideryZonesTable({ embroideries, pockets }: {
       </thead>
       <tbody>
         {embroideries.map((item) => <tr key={item.zone}>
-          <td>{embroideryZoneLabels[item.zone]}</td>
-          <td>{item.design}</td>
-          <td>
+          <th scope="row">{embroideryZoneLabels[item.zone]}</th>
+          <td data-label="Diseño">{item.design}</td>
+          <td data-label="Hilos por bloque">
             <ol className="thread-blocks">
               {item.threads.map((block) => <li key={block.block}>
                 <span className="thread-swatch" style={{ background: threadTone(block.name).fill }} aria-hidden="true" />
@@ -42,9 +42,9 @@ export function EmbroideryZonesTable({ embroideries, pockets }: {
               </li>)}
             </ol>
           </td>
-          <td className="numeric-cell">{item.repeat}</td>
-          <td>{item.mirror ? 'Sí' : 'No'}</td>
-          <td className="numeric-cell">{item.designStitches !== undefined
+          <td className="numeric-cell" data-label="Repeticiones">{item.repeat}</td>
+          <td data-label="Reflejado">{item.mirror ? 'Sí' : 'No'}</td>
+          <td className="numeric-cell" data-label="Puntadas totales">{item.designStitches !== undefined
             ? stitches.format(item.designStitches * item.repeat * zonePieces(item.zone, pockets)) : '—'}</td>
         </tr>)}
       </tbody>

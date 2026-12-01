@@ -835,7 +835,36 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .embroidery-table tbody td {
   border-top: 1px solid var(--border);
   color: var(--text);
+  overflow-wrap: normal;
+  word-break: normal;
 }
+.embroidery-table tbody th {
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 650;
+  min-width: 7.5rem;
+}
+.embroidery-table tbody td:nth-child(2) { min-width: 7rem; }
+
+/* Celular: cada zona es una tarjeta con sus datos en filas, sin deslizar la tabla de lado. */
+@media (max-width: 650px) {
+  .embroidery-table thead { display: none; }
+  .embroidery-table, .embroidery-table tbody, .embroidery-table tr { display: block; width: 100%; }
+  .embroidery-table tbody tr + tr { border-top: 1px solid var(--border); }
+  .embroidery-table tbody th { display: block; border-top: 0; background: var(--surface-muted); }
+  .embroidery-table tbody td {
+    display: grid;
+    grid-template-columns: minmax(6.5rem, 38%) minmax(0, 1fr);
+    gap: .6rem;
+    border-top: 0;
+    min-width: 0;
+    text-align: left;
+  }
+  .embroidery-table tbody td::before { content: attr(data-label); color: var(--muted); font-weight: 600; }
+  .embroidery-table tbody td.numeric-cell { text-align: left; white-space: normal; }
+}
+/* La tabla de bordados necesita todo el ancho de la ficha y del detalle. */
+.detail-grid > section:has(.embroidery-table) { grid-column: 1 / -1; }
 .embroidery-table .numeric-cell {
   font-variant-numeric: tabular-nums;
   text-align: right;
