@@ -10,6 +10,7 @@ import { drawingNumber as measure, threadTone } from '../../ui/garmentShape'
 import { PageHeader } from '../../ui/PageHeader'
 import { Greca, Icon } from '../../ui/visuals'
 import { WorkshopLogo } from '../../ui/WorkshopLogo'
+import type { WorkshopSettings } from '../preferences/settingsData'
 import { EmbroideryZonesTable } from './Sales'
 
 const dateFormatter = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })
@@ -19,11 +20,13 @@ function formatIsoDate(isoDate: string) {
   return Number.isNaN(parsed.getTime()) ? isoDate : dateFormatter.format(parsed)
 }
 
-export function QuoteDetail({ quote, catalog, loadDst, onCancel }: {
+export function QuoteDetail({ quote, catalog, loadDst, onCancel, workshopName, settings }: {
   quote: QuoteRecord
   catalog: OrderCatalog
   loadDst?: (path: string) => Promise<DstDesign>
   onCancel: () => Promise<void>
+  workshopName?: string
+  settings?: WorkshopSettings
 }) {
   const [cancelling, setCancelling] = useState(false)
   const [error, setError] = useState('')
@@ -105,6 +108,10 @@ export function QuoteDetail({ quote, catalog, loadDst, onCancel }: {
         <div>
           <strong>{quote.folio} · {draft.garment}</strong>
           <p className="meta">{contactName} · Vigente hasta el {validUntilText}</p>
+          {settings && (workshopName || settings.address || settings.phone || settings.email || settings.rfc) && <p className="meta">
+            {[workshopName, settings.address, settings.phone, settings.email, settings.rfc ? `RFC ${settings.rfc}` : '']
+              .filter(Boolean).join(' · ')}
+          </p>}
         </div>
       </div>
       <span className="money" style={{ fontSize: 20, fontWeight: 700 }}>{totalText}</span>

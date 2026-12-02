@@ -1803,6 +1803,11 @@ main { max-width: 1440px; margin: 0 auto; padding: var(--space-6); }
   .receipt-print { width: 72mm; max-width: 100%; margin: 0 auto; border: 0; padding: 0; }
   .receipt-print tr, .technical-sheet tr { break-inside: avoid; }
   .receipt-print, .technical-sheet { box-shadow: none; border: 0; }
+  body:has(.drawer-backdrop) #root { display: none !important; }
+  .drawer-backdrop { position: static !important; background: transparent !important; display: block !important; }
+  .drawer { position: static !important; width: auto !important; height: auto !important; max-height: none !important; border: 0 !important; box-shadow: none !important; }
+  .drawer-header, .drawer-footer { display: none !important; }
+  .drawer-body { padding: 0 !important; overflow: visible !important; }
   .technical-sheet .detail-grid { display: block; }
   .technical-sheet .card { margin-bottom: 12px; break-inside: avoid; }
   .table-wrap { overflow: visible; }

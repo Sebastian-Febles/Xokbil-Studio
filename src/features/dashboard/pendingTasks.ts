@@ -2,8 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { WorkshopRole } from '../../auth/WorkshopAccess'
 import type { Order } from '../../domain/orders'
 import { quoteStatus } from '../../domain/quotes'
-import { DEFAULT_STOCK_THRESHOLDS } from '../../ui/StockBadge'
+import { todayMerida } from '../../lib/csvDownload'
+import { money } from '../../lib/format'
 import { loadProduction, loadSales } from '../orders/orderData'
+import { loadWorkshopSettings } from '../preferences/settingsData'
 
 export type PendingTask = {
   id: string
@@ -12,12 +14,6 @@ export type PendingTask = {
   countText?: string
   to: string
   tone?: 'warning' | 'error' | 'info'
-}
-
-export type StockThresholds = {
-  fabricMeters: number
-  threadSpools: number
-  garments: number
 }
 
 export type PendingSummary = {
@@ -29,11 +25,10 @@ export type PendingSummary = {
 }
 
 function daysUntilIsoDate(isoDate: string): number {
-  const now = new Date()
-  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
-  const parts = isoDate.split('-').map(Number)
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return 999
-  const targetUtc = Date.UTC(parts[0], parts[1] - 1, parts[2])
+  const today = todayMerida()
+  const todayUtc = Date.parse(`${today}T00:00:00Z`)
+  const targetUtc = Date.parse(`${isoDate}T00:00:00Z`)
+  if (!Number.isFinite(todayUtc) || !Number.isFinite(targetUtc)) return 999
   return Math.round((targetUtc - todayUtc) / 86_400_000)
 }
 
@@ -42,14 +37,16 @@ export async function loadPendingSummary(
   workshopId: string,
   role: WorkshopRole,
   signal: AbortSignal,
-  thresholds: StockThresholds = DEFAULT_STOCK_THRESHOLDS,
 ): Promise<PendingSummary> {
   const canSell = role === 'admin' || role === 'counter'
   const canProduce = role === 'admin' || role === 'production'
   const isAdmin = role === 'admin'
+  const today = todayMerida()
+  const monthStart = `${today.slice(0, 7)}-01`
 
-  const [orders, quotesRows, finishedRows, fabricsRows, threadsRows, hasPriceList] = await Promise.all([
+  const [orders, settings, quotesRows, finishedRows, fabricsRows, threadsRows, hasPriceList, todaySales, monthExpenses] = await Promise.all([
     (canSell ? loadSales : loadProduction)(api, workshopId, signal),
+    loadWorkshopSettings(api, workshopId, signal),
     canSell
       ? (async () => {
         try {
@@ -89,6 +86,30 @@ export async function loadPendingSummary(
         } catch { return true }
       })()
       : Promise.resolve(true),
+    canSell
+      ? (async () => {
+        try {
+          const { data, error } = await api.from('counter_sales').select('total_cents,created_at,status')
+            .eq('workshop_id', workshopId).eq('status', 'completed')
+            .gte('created_at', `${today}T00:00:00-06:00`).abortSignal(signal)
+          if (error || !data) return { count: 0, totalCents: 0 }
+          const filtered = data.filter((row) => todayMerida(new Date(String(row.created_at))) === today)
+          return {
+            count: filtered.length,
+            totalCents: filtered.reduce((sum, row) => sum + Number(row.total_cents ?? 0), 0),
+          }
+        } catch { return { count: 0, totalCents: 0 } }
+      })()
+      : Promise.resolve({ count: 0, totalCents: 0 }),
+    isAdmin
+      ? (async () => {
+        try {
+          const { data, error } = await api.from('expenses').select('id')
+            .eq('workshop_id', workshopId).gte('spent_on', monthStart).limit(1).abortSignal(signal)
+          return error || !data ? -1 : data.length
+        } catch { return -1 }
+      })()
+      : Promise.resolve(-1),
   ])
 
   const openQuoteList = quotesRows.filter((row) => quoteStatus('open', String(row.valid_until)) === 'open')
@@ -98,9 +119,9 @@ export async function loadPendingSummary(
   }).length
 
   const finishedStock = finishedRows.reduce((sum, row) => sum + Number(row.stock ?? 0), 0)
-  const lowGarments = finishedRows.filter((row) => Number(row.stock ?? 0) <= thresholds.garments).length
-  const lowFabrics = fabricsRows.filter((row) => Number(row.stock_meters ?? 0) <= thresholds.fabricMeters).length
-  const lowThreads = threadsRows.filter((row) => Number(row.stock_spools ?? 0) <= thresholds.threadSpools).length
+  const lowGarments = finishedRows.filter((row) => Number(row.stock ?? 0) <= settings.lowStockGarments).length
+  const lowFabrics = fabricsRows.filter((row) => Number(row.stock_meters ?? 0) <= settings.lowStockFabricM).length
+  const lowThreads = threadsRows.filter((row) => Number(row.stock_spools ?? 0) <= settings.lowStockThreadSpools).length
   const lowMaterials = lowFabrics + lowThreads
   const missingColors = isAdmin
     ? fabricsRows.filter((row) => !row.color_hex).length + threadsRows.filter((row) => !row.color_hex).length
@@ -111,6 +132,16 @@ export async function loadPendingSummary(
 
   const tasks: PendingTask[] = []
 
+  if (canSell && todaySales.count > 0) {
+    tasks.push({
+      id: 'today-sales',
+      label: 'Ventas de mostrador hoy',
+      count: todaySales.count,
+      countText: `${todaySales.count} · ${money.format(todaySales.totalCents / 100)}`,
+      to: '/ventas',
+      tone: 'info',
+    })
+  }
   if (readyUndelivered > 0) {
     tasks.push({
       id: 'ready',
@@ -156,13 +187,23 @@ export async function loadPendingSummary(
       tone: 'warning',
     })
   }
+  if (isAdmin && monthExpenses === 0) {
+    tasks.push({
+      id: 'month-expenses',
+      label: 'Gastos sin registrar este mes',
+      count: 1,
+      countText: 'Sin registros',
+      to: '/gastos',
+      tone: 'warning',
+    })
+  }
   if (isAdmin && !hasPriceList) {
     tasks.push({
       id: 'price-list',
       label: 'Configurar lista de precios para cotizaciones',
       count: 1,
       countText: 'Pendiente',
-      to: '/inventario?tab=precios',
+      to: '/preferencias?tab=precios',
       tone: 'info',
     })
   }
@@ -181,6 +222,6 @@ export async function loadPendingSummary(
     openQuotes: openQuoteList.length,
     finishedStock,
     tasks,
-    totalPending: tasks.length,
+    totalPending: tasks.filter((t) => t.id !== 'today-sales').length,
   }
 }

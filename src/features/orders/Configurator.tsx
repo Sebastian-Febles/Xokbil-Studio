@@ -51,7 +51,7 @@ export type SaveQuoteInput = {
 }
 
 export function Configurator({
-  customers, initialCustomer, initialDraft, initialPrice, fromQuote, priceList,
+  customers, initialCustomer, initialDraft, initialPrice, fromQuote, priceList, defaultQuoteDays = 15,
   onConfirm, onSaveQuote, onRegisterProspect, pendingOrderFolio, onRetryAcceptQuote,
   catalog, presets, loadDst,
 }: {
@@ -61,6 +61,7 @@ export function Configurator({
   initialPrice?: string
   fromQuote?: QuoteRecord
   priceList?: PriceList | null
+  defaultQuoteDays?: number
   onConfirm: (customerId: string, draft: Draft, price: string, deposit: string) => boolean | Promise<boolean>
   onSaveQuote?: (input: SaveQuoteInput) => Promise<void>
   onRegisterProspect?: (prospect: { name: string; phone: string; usualSize: string }) => Promise<Customer>
@@ -111,7 +112,7 @@ export function Configurator({
   const [recipientKind, setRecipientKind] = useState<'customer' | 'prospect'>(initialCustomer ? 'customer' : 'prospect')
   const [prospectName, setProspectName] = useState('')
   const [prospectPhone, setProspectPhone] = useState('')
-  const [validDays, setValidDays] = useState('15')
+  const [validDays, setValidDays] = useState(String(defaultQuoteDays))
   const [quoteIssue, setQuoteIssue] = useState('')
   const [savingQuote, setSavingQuote] = useState(false)
   const [registeringProspect, setRegisteringProspect] = useState(false)

@@ -6,6 +6,7 @@ import type { PriceList, QuoteRecord } from '../../domain/quotes'
 import { loadCustomers } from '../customers/customerData'
 import { downloadDst, loadDst, signEmbroideryImages } from '../inventory/embroideryStorage'
 import { loadInventory } from '../inventory/inventoryData'
+import { loadWorkshopSettings } from '../preferences/settingsData'
 import { Configurator, type SaveQuoteInput } from './Configurator'
 import { garmentPayload, loadProduction, loadSales, orderConfirmation, saveOrderPayment, toDraft } from './orderData'
 import {
@@ -16,7 +17,7 @@ import { SaleDetail, Sales, TechnicalSheet, type SheetEmbroidery } from './Sales
 async function loadConfiguratorData(
   client: DataProps['client'], workshop: string, signal: AbortSignal, quoteFolio?: string,
 ) {
-  const [customers, catalog, templates, priceList, fabricCosts, loadedQuotes] = await Promise.all([
+  const [customers, catalog, templates, priceList, fabricCosts, loadedQuotes, settings] = await Promise.all([
     loadCustomers(client, workshop, signal),
     loadInventory(client, workshop, signal),
     client.from('garment_templates').select('name,configuration,fabric_id,embroidery_design_id,thread_id')
@@ -24,6 +25,7 @@ async function loadConfiguratorData(
     loadPriceList(client, workshop, signal).catch((): PriceList | null => null),
     loadQuoteFabricCosts(client, workshop).catch((): Record<string, number> => ({})),
     quoteFolio ? loadQuotes(client, workshop, signal, quoteFolio).catch((): QuoteRecord[] => []) : Promise.resolve<QuoteRecord[]>([]),
+    loadWorkshopSettings(client, workshop, signal),
   ])
   if (templates.error) throw templates.error
   // Sin imagen firmada el configurador funciona igual; solo no muestra la referencia.
@@ -45,7 +47,7 @@ async function loadConfiguratorData(
     ...item.configuration, fabricId: item.fabric_id ?? catalog.fabrics[0]?.id,
     designId: item.embroidery_design_id, threadId: item.thread_id ?? catalog.threads[0]?.id,
   })] as const)
-  return { customers, catalog: { ...catalog, fabrics, embroideries }, presets, priceList, fromQuote: loadedQuotes[0] }
+  return { customers, catalog: { ...catalog, fabrics, embroideries }, presets, priceList, fromQuote: loadedQuotes[0], settings }
 }
 
 export function ConfiguratorPage({ client, workshop }: DataProps) {
@@ -170,6 +172,7 @@ export function ConfiguratorPage({ client, workshop }: DataProps) {
     initialPrice={initialPrice}
     fromQuote={fromQuote}
     priceList={data.priceList}
+    defaultQuoteDays={data.settings.defaultQuoteDays}
     catalog={data.catalog}
     presets={data.presets}
     onConfirm={confirm}

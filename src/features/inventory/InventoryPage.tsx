@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import type { WorkshopRole } from '../../auth/WorkshopAccess'
-import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
+import type { EmbroideryFileKind } from '../../domain/embroideryFiles'
+import type { FinishedGarment, FinishedMovement, ParsedFinishedGarment, ParsedFinishedMovement } from '../../domain/finishedGarments'
 import {
   hasSameStock, putInventoryItem,
   type InventoryCatalog, type InventoryFields, type InventoryItem, type InventoryKind,
 } from '../../domain/inventory'
-import type { EmbroideryFileKind } from '../../domain/embroideryFiles'
-import type { FinishedGarment, FinishedMovement, ParsedFinishedGarment, ParsedFinishedMovement } from '../../domain/finishedGarments'
 import type { Customer } from '../../domain/orders'
-import type { PriceList } from '../../domain/quotes'
+import { downloadCsv } from '../../lib/csvDownload'
+import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
 import { loadCustomers } from '../customers/customerData'
-import { loadPriceList, savePriceList } from '../orders/quoteData'
+import { loadWorkshopSettings, type WorkshopSettings } from '../preferences/settingsData'
 import { downloadDst, loadDst, signEmbroideryImages, uploadEmbroideryFile } from './embroideryStorage'
 import {
   createFinishedGarment, loadAllFinishedMovements, loadFinishedGarments, loadFinishedMovements, moveFinishedStock,
@@ -22,31 +23,35 @@ import {
   loadWorkshopAdjustments, setMaterialColor, stockColumns, toInventoryItem,
   type InventoryRow, type StockKind, type WorkshopAdjustmentEntry,
 } from './inventoryData'
+import { LabelsPanel } from './LabelsPanel'
 
 const permissionMessage = 'Tu cuenta no tiene permiso para modificar el inventario de este taller.'
 
 type InventoryBundle = {
   catalog: InventoryCatalog
   finished: FinishedGarment[]
-  priceList: PriceList | null
   customers: Customer[]
   materialAdjustments: WorkshopAdjustmentEntry[]
   finishedMovements: FinishedMovement[]
+  settings: WorkshopSettings
 }
 
 export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'admin' : 'production' }: DataProps & {
   canEdit: boolean; role?: WorkshopRole
 }) {
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+
   const loader = useCallback(async (api: DataProps['client'], workshopId: string, signal: AbortSignal): Promise<InventoryBundle> => {
-    const [catalog, finished, priceList, customers, materialAdjustments, finishedMovements] = await Promise.all([
+    const [catalog, finished, customers, materialAdjustments, finishedMovements, settings] = await Promise.all([
       loadInventory(api, workshopId, signal),
       loadFinishedGarments(api, workshopId, signal).catch((): FinishedGarment[] => []),
-      role === 'admin' ? loadPriceList(api, workshopId, signal).catch((): PriceList | null => null) : Promise.resolve(null),
       role === 'admin' || role === 'counter' ? loadCustomers(api, workshopId, signal).catch((): Customer[] => []) : Promise.resolve([]),
       role === 'admin' ? loadWorkshopAdjustments(api, workshopId, signal).catch((): WorkshopAdjustmentEntry[] => []) : Promise.resolve([]),
       loadAllFinishedMovements(api, workshopId, signal).catch((): FinishedMovement[] => []),
+      loadWorkshopSettings(api, workshopId, signal),
     ])
-    return { catalog, finished, priceList, customers, materialAdjustments, finishedMovements }
+    return { catalog, finished, customers, materialAdjustments, finishedMovements, settings }
   }, [role])
 
   const { data, setData, failed, retry } = useWorkshopData(client, workshop, loader)
@@ -63,6 +68,11 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
       .catch(() => undefined)
     return () => { active = false }
   }, [client, missingImages])
+
+  // Redirige el marcador antiguo de Precios a Preferencias -> Precios.
+  if (params.get('tab') === 'precios' && role === 'admin') {
+    return <Navigate to="/preferencias?tab=precios" replace />
+  }
 
   function store(kind: InventoryKind, item: InventoryItem) {
     setData((current) => current && {
@@ -198,13 +208,19 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
     }
   }
 
-  async function handleSavePriceList(list: PriceList) {
-    try {
-      await savePriceList(client, workshop, list)
-      setData((current) => current && { ...current, priceList: list })
-    } catch (failure) {
-      throw new Error(businessError(failure) ?? 'No pudimos guardar la lista de precios.')
-    }
+  function exportProductsCsv() {
+    if (!data) return
+    downloadCsv('productos-xokbil.csv', data.finished, [
+      { header: 'Código', value: (item) => item.code },
+      { header: 'Prenda', value: (item) => item.garment },
+      { header: 'Talla', value: (item) => item.size },
+      { header: 'Tela', value: (item) => item.fabricName },
+      { header: 'Cuello', value: (item) => item.collar },
+      { header: 'Manga', value: (item) => item.sleeve },
+      { header: 'Bordado', value: (item) => item.designName ?? '' },
+      { header: 'Existencia', value: (item) => item.stock },
+      { header: 'Precio MXN', value: (item) => (item.unitPriceCents / 100).toFixed(2) },
+    ])
   }
 
   const loadDesign = useCallback((path: string) => loadDst(client, path), [client])
@@ -227,7 +243,20 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
     loadFinishedMovements={finishedHistory}
     materialAdjustments={data.materialAdjustments}
     finishedMovements={data.finishedMovements}
-    priceList={data.priceList}
-    onSavePriceList={canEdit ? handleSavePriceList : undefined}
+    thresholds={{
+      fabricMeters: data.settings.lowStockFabricM,
+      threadSpools: data.settings.lowStockThreadSpools,
+      garments: data.settings.lowStockGarments,
+    }}
+    labelsTabContent={<LabelsPanel items={data.finished} />}
+    extraSecondaryActions={[{
+      label: 'Descargar productos',
+      icon: 'export',
+      onClick: exportProductsCsv,
+      disabled: data.finished.length === 0,
+    }]}
+    onSellGarment={role === 'admin' || role === 'counter'
+      ? (item) => navigate(`/venta?prenda=${encodeURIComponent(item.id)}`)
+      : undefined}
   /> : <LoadingData title="Productos" failed={failed} retry={retry} />
 }

@@ -16,6 +16,13 @@ const OrderPage = lazy(() => import('../features/orders/OrderPages').then((m) =>
 const SalesPage = lazy(() => import('../features/orders/OrderPages').then((m) => ({ default: m.SalesPage })))
 const QuoteDetailPage = lazy(() => import('../features/orders/QuoteDetailPage').then((m) => ({ default: m.QuoteDetailPage })))
 const ProductionPage = lazy(() => import('../features/production/ProductionPage').then((m) => ({ default: m.ProductionPage })))
+const PosPage = lazy(() => import('../features/sales/PosPage').then((m) => ({ default: m.PosPage })))
+const CounterSalesPage = lazy(() => import('../features/sales/CounterSalesPage').then((m) => ({ default: m.CounterSalesPage })))
+const PurchasesPage = lazy(() => import('../features/purchases/PurchasesPage').then((m) => ({ default: m.PurchasesPage })))
+const SuppliersPage = lazy(() => import('../features/purchases/SuppliersPage').then((m) => ({ default: m.SuppliersPage })))
+const ExpensesPage = lazy(() => import('../features/purchases/ExpensesPage').then((m) => ({ default: m.ExpensesPage })))
+const ReportsPage = lazy(() => import('../features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
+const PreferencesPage = lazy(() => import('../features/preferences/PreferencesPage').then((m) => ({ default: m.PreferencesPage })))
 
 function WorkshopRoutes({ client, membership, controls }: {
   client: SupabaseClient; membership: Membership; controls: ReactNode
@@ -40,29 +47,27 @@ function WorkshopRoutes({ client, membership, controls }: {
 
   const home = <Link className="button" to="/">Volver al inicio</Link>
   const blocked = <Notice title="Sección de otro rol" detail="Tu rol del taller no tiene acceso a esta sección.">{home}</Notice>
-  const upcoming = (title: string) => <Notice title={title} detail="Disponible en el paso 4.">{home}</Notice>
   const lazyPage = (title: string, page: ReactNode) => <Suspense fallback={<LoadingData title={title} />}>{page}</Suspense>
   const guard = (path: string, title: string, page: ReactNode) => canOpen(role, path) ? lazyPage(title, page) : blocked
-  const guardUpcoming = (path: string, title: string) => canOpen(role, path) ? upcoming(title) : blocked
 
   return <WorkshopShell role={role} workshopName={membership.name} controls={controls} pendingCount={pendingCount}>
     <Routes>
       <Route path="/" element={<DashboardPage {...data} role={role} canSell={canSell} canProduce={canProduce} onPendingCount={handlePendingCount} />} />
-      <Route path="/venta" element={guardUpcoming('/venta', 'Nueva venta')} />
-      <Route path="/ventas" element={guardUpcoming('/ventas', 'Ventas de mostrador')} />
+      <Route path="/venta" element={guard('/venta', 'Nueva venta', <PosPage {...data} workshopName={membership.name} />)} />
+      <Route path="/ventas" element={guard('/ventas', 'Ventas de mostrador', <CounterSalesPage {...data} workshopName={membership.name} role={role} />)} />
       <Route path="/clientes" element={guard('/clientes', 'Clientes', <CustomersPage {...data} />)} />
       <Route path="/inventario" element={lazyPage('Productos', <InventoryPage {...data} role={role} canEdit={role === 'admin'} />)} />
       <Route path="/pedidos" element={guard('/pedidos', 'Pedidos y cotizaciones', <SalesPage {...data} />)} />
       <Route path="/pedidos/configurador" element={guard('/pedidos', 'Configurador de prenda', <ConfiguratorPage {...data} />)} />
       <Route path="/pedidos/:id" element={guard('/pedidos', 'Detalle del pedido', <OrderPage {...data} canSell />)} />
-      <Route path="/cotizaciones/:folio" element={guard('/pedidos', 'Cotización', <QuoteDetailPage {...data} />)} />
+      <Route path="/cotizaciones/:folio" element={guard('/pedidos', 'Cotización', <QuoteDetailPage {...data} workshopName={membership.name} />)} />
       <Route path="/produccion" element={guard('/produccion', 'Producción', <ProductionPage {...data} canSell={canSell} />)} />
       <Route path="/fichas/:id" element={lazyPage('Ficha técnica de producción', <OrderPage {...data} canSell={canSell} sheet />)} />
-      <Route path="/compras" element={guardUpcoming('/compras', 'Compras')} />
-      <Route path="/proveedores" element={guardUpcoming('/proveedores', 'Proveedores')} />
-      <Route path="/gastos" element={guardUpcoming('/gastos', 'Gastos')} />
-      <Route path="/reportes" element={guardUpcoming('/reportes', 'Reportes')} />
-      <Route path="/preferencias" element={guardUpcoming('/preferencias', 'Preferencias')} />
+      <Route path="/compras" element={guard('/compras', 'Compras', <PurchasesPage {...data} />)} />
+      <Route path="/proveedores" element={guard('/proveedores', 'Proveedores', <SuppliersPage {...data} />)} />
+      <Route path="/gastos" element={guard('/gastos', 'Gastos', <ExpensesPage {...data} />)} />
+      <Route path="/reportes" element={guard('/reportes', 'Reportes', <ReportsPage {...data} workshopName={membership.name} />)} />
+      <Route path="/preferencias" element={guard('/preferencias', 'Preferencias', <PreferencesPage {...data} workshopName={membership.name} />)} />
       <Route path="/cuenta" element={<AccountPage client={client} role={roleLabels[role]} workshop={membership.name} />} />
       <Route path="*" element={<Notice title="Página fuera del taller" detail="La dirección solicitada no corresponde a una sección disponible.">{home}</Notice>} />
     </Routes>

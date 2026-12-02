@@ -1,3 +1,5 @@
+import { stockLevel as domainStockLevel } from '../domain/sales'
+
 export const DEFAULT_STOCK_THRESHOLDS = {
   fabricMeters: 5,
   threadSpools: 2,
@@ -7,9 +9,7 @@ export const DEFAULT_STOCK_THRESHOLDS = {
 export type StockLevel = 'out' | 'low' | 'ok'
 
 export function stockLevel(quantity: number, threshold: number): StockLevel {
-  if (quantity <= 0) return 'out'
-  if (quantity <= threshold) return 'low'
-  return 'ok'
+  return domainStockLevel(Math.max(0, quantity), Math.max(0, threshold))
 }
 
 const levelLabel: Record<StockLevel, string> = {
