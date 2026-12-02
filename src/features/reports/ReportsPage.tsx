@@ -8,6 +8,7 @@ import { PageHeader } from '../../ui/PageHeader'
 import { Greca, Icon } from '../../ui/visuals'
 import { WorkshopLogo } from '../../ui/WorkshopLogo'
 import { loadWorkshopReport, type WorkshopReport } from './reportsData'
+const wholeMoney = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })
 
 type PeriodPreset = 'today' | '7d' | 'month' | 'custom'
 
@@ -251,7 +252,7 @@ export function ReportsPage({ client, workshop, workshopName }: DataProps & { wo
                 title="Ingresos por día en MXN"
                 colorVar="--chart-green"
                 items={report.dailyIncome.slice(-14).map((d) => ({ label: shortDate(d.date), value: d.totalCents }))}
-                formatValue={(cents) => `$${Math.round(cents / 100)}`}
+                formatValue={(cents) => wholeMoney.format(Math.round(cents / 100))}
               />
               <details>
                 <summary className="text-link">Ver tabla de ingresos por día</summary>

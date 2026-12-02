@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { Stage } from '../domain/orders'
 
 const paths = {
@@ -56,8 +57,15 @@ export function StageTag({ stage }: { stage: Stage }) {
 }
 
 /** Greca decorativa de Xokbil. Reservada para barra de marca, acceso y cabeceras impresas. */
+/** Franja de greca: un escalón de 24 × 14 px que se repite a lo ancho sin escalarse ni cortarse. */
 export function Greca({ className = '' }: { className?: string }) {
-  return <svg aria-hidden="true" className={`greca-motif ${className}`.trim()} viewBox="0 0 160 16" fill="none" stroke="currentColor" strokeWidth="1.5" preserveAspectRatio="xMinYMid slice">
-    <path d="M0 12h12V4h16v8h-8V8h-4v8h20V4h16v8h-8V8h-4v8h20V4h16v8h-8V8h-4v8h20V4h16v8h-8V8h-4v8h20V4h16v8h-8V8h-4v8h16" />
+  const id = useId()
+  return <svg aria-hidden="true" className={`greca-motif ${className}`.trim()}>
+    <defs>
+      <pattern id={id} width="24" height="14" patternUnits="userSpaceOnUse">
+        <path d="M0 12h1V2h16v8h-8V6H5v6h19" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill={`url(#${id})`} />
   </svg>
 }
