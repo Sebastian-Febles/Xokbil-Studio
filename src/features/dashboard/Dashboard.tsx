@@ -1,75 +1,152 @@
 import { Link } from 'react-router-dom'
 import { stageCounts, type Order } from '../../domain/orders'
 import { money } from '../../lib/format'
-import { Icon, StageTag, type IconName } from '../../ui/visuals'
+import { DataTable, type DataTableColumn } from '../../ui/DataTable'
+import { EmptyState } from '../../ui/EmptyState'
+import { KpiCard } from '../../ui/KpiCard'
+import { PageHeader } from '../../ui/PageHeader'
+import { Icon, StageTag } from '../../ui/visuals'
+import type { PendingTask } from './pendingTasks'
 
-const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' })
+const dateFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' })
 
-function Metric({ icon, label, value, to }: { icon: IconName; label: string; value: string | number; to?: string }) {
-  const content = <>
-    <span className="icon-tile"><Icon name={icon} /></span>
-    <div className="metric-value"><h2>{label}</h2><strong>{value}</strong></div>
-    {to && <Icon name="chevron" />}
-  </>
-  return to
-    ? <Link className="card metric" to={to}>{content}</Link>
-    : <article className="card metric">{content}</article>
-}
-
-export function Dashboard({ orders, canSell, canProduce, openQuotes = 0, finishedStock = 0 }: {
-  orders: Order[]; canSell: boolean; canProduce: boolean; openQuotes?: number; finishedStock?: number
+export function Dashboard({
+  orders, canSell, canProduce, finishedStock = 0, tasks = [],
+}: {
+  orders: Order[]
+  canSell: boolean
+  canProduce: boolean
+  finishedStock?: number
+  tasks?: PendingTask[]
 }) {
   const totals = stageCounts(orders)
+  const pendingCents = orders.reduce((sum, order) => sum + Math.round(order.balance * 100), 0)
+  const embroideryCount = orders.filter((order) => order.stage === 'En bordado').length
+
   const recent = (canProduce ? orders : orders.filter(({ sale }) => sale)).slice()
     .sort((first, second) => {
       const firstDate = first.updatedAt ?? first.sale?.approvedAt ?? ''
       const secondDate = second.updatedAt ?? second.sale?.approvedAt ?? ''
       return secondDate.localeCompare(firstDate)
     })
-    .slice(0, 4)
-  // Ventas abre la cuenta del pedido; Producción, la tarjeta en el tablero.
+    .slice(0, 6)
+
   const recentPath = canSell ? '/pedidos' : '/produccion'
 
+  const columns: DataTableColumn<Order>[] = [
+    {
+      key: 'folio',
+      header: 'Folio',
+      width: '120px',
+      mobileRole: 'primary',
+      render: (order) => <Link className="table-link" to={canSell ? `/pedidos/${order.id}` : `/produccion#${order.id}`}>
+        {order.id}
+      </Link>,
+    },
+    ...(canSell ? [{
+      key: 'customer',
+      header: 'Cliente',
+      mobileRole: 'meta' as const,
+      render: (order: Order) => order.customer || '—',
+    }] : []),
+    {
+      key: 'garment',
+      header: 'Prenda',
+      mobileRole: 'meta',
+      render: (order) => order.garment,
+    },
+    {
+      key: 'stage',
+      header: 'Etapa',
+      width: '170px',
+      mobileRole: 'status',
+      render: (order) => <StageTag stage={order.stage} />,
+    },
+    ...(canSell ? [{
+      key: 'balance',
+      header: 'Saldo',
+      align: 'end' as const,
+      width: '130px',
+      mobileRole: 'value' as const,
+      render: (order: Order) => order.balance > 0 ? money.format(order.balance) : 'Pagado',
+    }] : []),
+  ]
+
   return <>
-    <header className="page-heading dashboard-heading">
-      <div><h1 tabIndex={-1}>Panel principal</h1><p>Consulta los pedidos y el avance de tu taller.</p></div>
-      <span className="dashboard-date"><Icon name="calendar" />{date.format(new Date())}</span>
-    </header>
-    <section className="hero" aria-labelledby="hero-title">
-      <div className="hero-photo" aria-hidden="true" />
-      <div className="hero-content">
-        <h2 id="hero-title">Del pedido a<br className="hero-break" /> la entrega</h2>
-        <p>{canSell ? 'Configura prendas, registra pagos y revisa el estado de cada pedido.' : 'Revisa las órdenes y actualiza su avance desde el corte hasta la entrega.'}</p>
-        {canSell
-          ? <Link className="button button-light" to="/pedidos/configurador"><Icon name="plus" />Nuevo pedido</Link>
-          : <Link className="button button-light" to="/produccion"><Icon name="board" />Abrir producción</Link>}
+    <PageHeader
+      title="Inicio"
+      subtitle={dateFmt.format(new Date())}
+      primaryAction={canSell
+        ? <Link className="button" to="/venta"><Icon name="cart" />Nueva venta</Link>
+        : <Link className="button" to="/produccion"><Icon name="board" />Abrir producción</Link>}
+      secondaryActions={canSell ? [{ label: 'Nuevo pedido', icon: 'plus', to: '/pedidos/configurador' }] : []}
+    />
+
+    <section className="card tasks-card" aria-labelledby="tasks-title">
+      <div className="tasks-header">
+        <h2 id="tasks-title">Tareas pendientes</h2>
+        <span className="meta">{tasks.length === 0 ? 'Al día' : `${tasks.length} ${tasks.length === 1 ? 'pendiente' : 'pendientes'}`}</span>
       </div>
-    </section>
-    <div className="metric-grid" aria-label="Resumen del taller">
-      <Metric icon="board" label="Órdenes activas" value={totals.active} to={canProduce ? '/produccion?etapa=activas' : undefined} />
-      <Metric icon="check" label="Listas para entrega" value={totals.ready} to={canProduce ? '/produccion?etapa=Listo+para+entrega' : undefined} />
-      {canSell && <Metric icon="wallet" label="Saldo por cobrar"
-        value={money.format(orders.reduce((sum, order) => sum + Math.round(order.balance * 100), 0) / 100)} to="/pedidos?saldo=pendiente" />}
-      {canSell && <Metric icon="orders" label="Cotizaciones abiertas" value={openQuotes} to="/pedidos?vista=cotizaciones" />}
-      <Metric icon="box" label="Prendas en existencia" value={finishedStock} to="/inventario?tab=prendas" />
-    </div>
-    <section className="card recent" aria-labelledby="recent-title">
-      <div className="section-heading">
-        <h2 id="recent-title">{canSell ? 'Pedidos recientes' : 'Producción del taller'}</h2>
-        <Link className="button button-secondary" to={recentPath}>{canSell ? 'Ver pedidos' : 'Ver órdenes'}</Link>
-      </div>
-      {recent.length
-        ? <ul className="recent-list">
-          {recent.map((order) => <li key={order.id}>
-            <Link className="recent-row" to={canSell ? `/pedidos/${order.id}` : `/produccion#${order.id}`}>
-              <span className="icon-tile"><Icon name="orders" /></span>
-              <span className="recent-identity"><strong>{order.id}</strong><span>{order.garment}</span></span>
-              <StageTag stage={order.stage} />
-              <Icon name="chevron" />
+      {tasks.length > 0
+        ? <ul className="tasks-list">
+          {tasks.map((task) => <li key={task.id}>
+            <Link className="task-row" to={task.to}>
+              <span className="task-row-label">{task.label}</span>
+              <span className="task-row-right">
+                <span className="task-count" data-tone={task.tone}>{task.countText ?? task.count}</span>
+                <Icon name="chevron" />
+              </span>
             </Link>
           </li>)}
         </ul>
-        : <p className="hint">Aún no hay pedidos que mostrar.</p>}
+        : <p className="tasks-done">No hay tareas pendientes en este momento.</p>}
+    </section>
+
+    <div className="kpi-grid" aria-label="Indicadores del taller">
+      <KpiCard
+        label="Pedidos activos"
+        value={totals.active}
+        to={canProduce ? '/produccion?etapa=activas' : '/pedidos'}
+      />
+      <KpiCard
+        label="Listos para entrega"
+        value={totals.ready}
+        to={canProduce ? '/produccion?etapa=Listo+para+entrega' : '/pedidos'}
+      />
+      {canSell
+        ? <KpiCard
+          label="Por cobrar"
+          value={money.format(pendingCents / 100)}
+          to="/clientes?vista=por-cobrar"
+        />
+        : <KpiCard
+          label="En bordado"
+          value={embroideryCount}
+          to="/produccion?etapa=En+bordado"
+        />}
+      <KpiCard
+        label="Prendas en existencia"
+        value={finishedStock}
+        to="/inventario?tab=prendas"
+      />
+    </div>
+
+    <section className="data-surface" aria-labelledby="recent-title">
+      <div className="section-heading section-heading-padded">
+        <h2 id="recent-title">{canSell ? 'Pedidos recientes' : 'Producción reciente'}</h2>
+        <Link className="button button-secondary" to={recentPath}>{canSell ? 'Ver todos' : 'Ver tablero'}</Link>
+      </div>
+      <DataTable
+        rows={recent}
+        getRowKey={(order) => order.id}
+        columns={columns}
+        caption="Pedidos recientes del taller"
+        pageSize={10}
+        empty={<EmptyState
+          message="Aún no hay pedidos registrados."
+          action={canSell ? { label: 'Nuevo pedido', icon: 'plus', to: '/pedidos/configurador' } : undefined}
+        />}
+      />
     </section>
   </>
 }

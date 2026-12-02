@@ -13,6 +13,7 @@ import { money } from '../../lib/format'
 import { Garment, type GarmentZoomZone } from '../../ui/Garment'
 import { drawingNumber as measure, garmentUnitsPerCm, stripRepeats, threadTone, zoneArea } from '../../ui/garmentShape'
 import { DstPreview, useDstDesigns } from '../../ui/DstPreview'
+import { PageHeader } from '../../ui/PageHeader'
 import { Icon } from '../../ui/visuals'
 
 const steps = ['Prenda y tela', 'Piezas y alforzas', 'Bordado', 'Resumen']
@@ -417,12 +418,12 @@ export function Configurator({
   const disabledAll = saving || savingQuote || registeringProspect
 
   return <>
-    <header className="page-heading">
-      <h1 tabIndex={-1}>{fromQuote ? `Convertir cotización ${fromQuote.folio}` : 'Configurador de prenda'}</h1>
-      <p>{fromQuote
+    <PageHeader
+      title={fromQuote ? `Convertir cotización ${fromQuote.folio}` : 'Configurador de prenda'}
+      subtitle={fromQuote
         ? 'Revisa la configuración de la cotización, captura el anticipo y confirma el pedido.'
-        : 'Captura la prenda y revisa el pedido o la cotización con el cliente.'}</p>
-    </header>
+        : 'Captura la prenda y revisa el pedido o la cotización con el cliente.'}
+    />
     <ol className="stepper" aria-label="Pasos de configuración">
       {steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} data-done={index < step || undefined}>
         {index < step && !disabledAll

@@ -88,6 +88,44 @@ export async function loadAdjustments(client: SupabaseClient, workshop: string, 
   }))
 }
 
+export type WorkshopAdjustmentEntry = {
+  id: string
+  kind: 'fabrics' | 'threads'
+  itemId: string
+  previous?: number
+  next: number
+  reason: string
+  note?: string
+  author?: string
+  at: string
+}
+
+type WorkshopAdjustmentRow = AdjustmentRow & {
+  item_kind: 'fabrics' | 'threads'
+  item_id: string
+}
+
+/** Últimas correcciones del taller completo. Solo Administración puede consultarlas. */
+export async function loadWorkshopAdjustments(
+  client: SupabaseClient, workshop: string, signal: AbortSignal, limit = 100,
+): Promise<WorkshopAdjustmentEntry[]> {
+  const { data, error } = await client.from('inventory_adjustments')
+    .select('id,item_kind,item_id,previous_stock,new_stock,reason,note,adjusted_by_email,adjusted_at')
+    .eq('workshop_id', workshop).order('adjusted_at', { ascending: false }).limit(limit).abortSignal(signal)
+  if (error) throw error
+  return (data as WorkshopAdjustmentRow[]).map((row) => ({
+    id: row.id,
+    kind: row.item_kind,
+    itemId: row.item_id,
+    previous: row.previous_stock === null ? undefined : Number(row.previous_stock),
+    next: Number(row.new_stock),
+    reason: row.reason,
+    note: row.note ?? undefined,
+    author: row.adjusted_by_email ?? undefined,
+    at: row.adjusted_at,
+  }))
+}
+
 export async function findInventoryItem(client: SupabaseClient, workshop: string, kind: InventoryKind, id: string) {
   const { data, error } = await client.from(inventoryTables[kind]).select(inventoryColumns(kind))
     .eq('workshop_id', workshop).eq('id', id).maybeSingle()

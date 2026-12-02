@@ -1,11 +1,15 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { DstDesign } from '../../domain/dst'
-import { embroideryZoneLabels, zonePieces, type Order, type SheetEmbroideryItem } from '../../domain/orders'
+import { embroideryZoneLabels, stages, zonePieces, type Order, type SheetEmbroideryItem, type Stage } from '../../domain/orders'
 import { quoteStatus, quoteStatusLabels, type DisplayQuoteStatus, type QuoteRecord } from '../../domain/quotes'
-import { DstPreview } from '../../ui/DstPreview'
-import { threadTone } from '../../ui/garmentShape'
 import { matchesSearch, money } from '../../lib/format'
+import { DataTable, type DataTableColumn } from '../../ui/DataTable'
+import { DataToolbar } from '../../ui/DataToolbar'
+import { DstPreview } from '../../ui/DstPreview'
+import { EmptyState } from '../../ui/EmptyState'
+import { threadTone } from '../../ui/garmentShape'
+import { PageHeader } from '../../ui/PageHeader'
 import { Icon, StageTag } from '../../ui/visuals'
 import { threadLabel } from './orderData'
 
@@ -66,6 +70,19 @@ const quoteStatusFilters: readonly { value: '' | DisplayQuoteStatus; label: stri
   { value: 'cancelled', label: 'Canceladas' },
 ]
 
+const orderSortOptions = [
+  { value: 'date-desc', label: 'Más recientes' },
+  { value: 'date-asc', label: 'Más antiguos' },
+  { value: 'balance-desc', label: 'Mayor saldo' },
+  { value: 'folio-asc', label: 'Folio A–Z' },
+] as const
+
+const quoteSortOptions = [
+  { value: 'valid-asc', label: 'Vigencia próxima' },
+  { value: 'date-desc', label: 'Más recientes' },
+  { value: 'total-desc', label: 'Mayor importe' },
+] as const
+
 function formatValidDate(isoDate: string) {
   const parsed = new Date(`${isoDate}T12:00:00`)
   return Number.isNaN(parsed.getTime()) ? isoDate : day.format(parsed)
@@ -73,99 +90,275 @@ function formatValidDate(isoDate: string) {
 
 export function Sales({ orders, quotes = [] }: { orders: Order[]; quotes?: QuoteRecord[] }) {
   const [query, setQuery] = useState('')
+  const [stageFilter, setStageFilter] = useState<'' | Stage>('')
+  const [orderSort, setOrderSort] = useState<string>('date-desc')
   const [quoteQuery, setQuoteQuery] = useState('')
   const [quoteFilter, setQuoteFilter] = useState<'' | DisplayQuoteStatus>('')
+  const [quoteSort, setQuoteSort] = useState<string>('date-desc')
   const [params, setParams] = useSearchParams()
+
   const tab = params.get('vista') === 'cotizaciones' ? 'quotes' : 'orders'
   const balance = balanceFilters.find(({ value }) => value === params.get('saldo'))?.value ?? ''
-  const visible = orders.filter((order) => matchesSearch(`${order.id} ${order.customer}`, query) &&
-    (balance === 'pendiente' ? order.balance > 0 : balance === 'pagado' ? order.balance === 0 : true))
-  const pending = orders.reduce((total, order) => total + Math.round(order.balance * 100), 0)
 
-  const quotesWithStatus = quotes.map((quote) => ({ quote, status: quoteStatus(quote.status, quote.validUntil) }))
-  const visibleQuotes = quotesWithStatus.filter(({ quote, status }) => {
-    const contact = quote.customerName ?? quote.prospectName ?? ''
-    return matchesSearch(`${quote.folio} ${contact}`, quoteQuery) && (!quoteFilter || status === quoteFilter)
-  })
+  const visibleOrders = useMemo(() => {
+    const filtered = orders.filter((order) =>
+      matchesSearch(`${order.id} ${order.customer} ${order.garment}`, query)
+      && (balance === 'pendiente' ? order.balance > 0 : balance === 'pagado' ? order.balance === 0 : true)
+      && (!stageFilter || order.stage === stageFilter))
+    return filtered.slice().sort((a, b) => {
+      if (orderSort === 'balance-desc') return b.balance - a.balance
+      if (orderSort === 'folio-asc') return a.id.localeCompare(b.id, 'es-MX')
+      const da = a.sale?.approvedAt ?? a.updatedAt ?? ''
+      const db = b.sale?.approvedAt ?? b.updatedAt ?? ''
+      return orderSort === 'date-asc' ? da.localeCompare(db) : db.localeCompare(da)
+    })
+  }, [orders, query, balance, stageFilter, orderSort])
+
+  const pendingCents = orders.reduce((total, order) => total + Math.round(order.balance * 100), 0)
+
+  const visibleQuotes = useMemo(() => {
+    const mapped = quotes.map((quote) => ({ quote, status: quoteStatus(quote.status, quote.validUntil) }))
+    const filtered = mapped.filter(({ quote, status }) => {
+      const contact = quote.customerName ?? quote.prospectName ?? ''
+      return matchesSearch(`${quote.folio} ${contact} ${quote.draft.garment}`, quoteQuery)
+        && (!quoteFilter || status === quoteFilter)
+    })
+    return filtered.slice().sort((a, b) => {
+      if (quoteSort === 'valid-asc') return a.quote.validUntil.localeCompare(b.quote.validUntil)
+      if (quoteSort === 'total-desc') {
+        return (b.quote.unitPriceCents * b.quote.quantity) - (a.quote.unitPriceCents * a.quote.quantity)
+      }
+      return b.quote.createdAt.localeCompare(a.quote.createdAt)
+    })
+  }, [quotes, quoteQuery, quoteFilter, quoteSort])
 
   function selectTab(next: 'orders' | 'quotes') {
     setParams(next === 'quotes' ? { vista: 'cotizaciones' } : {}, { replace: true })
   }
 
+  const orderFilterCount = (balance ? 1 : 0) + (stageFilter ? 1 : 0)
+  const quoteFilterCount = quoteFilter ? 1 : 0
+
+  const orderColumns: DataTableColumn<Order>[] = [
+    {
+      key: 'folio',
+      header: 'Folio',
+      width: '125px',
+      mobileRole: 'primary',
+      render: (order) => <div className="table-cell-stack">
+        <Link className="table-link" to={`/pedidos/${order.id}`}>{order.id}</Link>
+        <span className="meta">{order.customer}</span>
+      </div>,
+    },
+    {
+      key: 'date',
+      header: 'Fecha',
+      width: '125px',
+      hideOnTablet: true,
+      mobileRole: 'meta',
+      render: (order) => order.sale ? day.format(new Date(order.sale.approvedAt)) : '—',
+    },
+    {
+      key: 'garment',
+      header: 'Prenda',
+      hideOnTablet: true,
+      mobileRole: 'meta',
+      render: (order) => <div className="table-cell-stack">
+        <span>{order.garment}</span>
+        {order.sale && <span className="meta">{order.sale.draft.quantity} pza(s) · Talla {order.sale.draft.size}</span>}
+      </div>,
+    },
+    {
+      key: 'stage',
+      header: 'Etapa',
+      width: '170px',
+      mobileRole: 'status',
+      render: (order) => <StageTag stage={order.stage} />,
+    },
+    {
+      key: 'total',
+      header: 'Total',
+      align: 'end',
+      width: '120px',
+      hideOnTablet: true,
+      render: (order) => order.sale ? money.format(order.sale.totalCents / 100) : '—',
+    },
+    {
+      key: 'balance',
+      header: 'Saldo',
+      align: 'end',
+      width: '125px',
+      mobileRole: 'value',
+      render: (order) => order.balance > 0 ? money.format(order.balance) : 'Pagado',
+    },
+  ]
+
+  const quoteColumns: DataTableColumn<{ quote: QuoteRecord; status: DisplayQuoteStatus }>[] = [
+    {
+      key: 'folio',
+      header: 'Folio',
+      width: '140px',
+      mobileRole: 'primary',
+      render: ({ quote }) => {
+        const contact = quote.customerName ?? quote.prospectName ?? 'Prospecto'
+        return <div className="table-cell-stack">
+          <Link className="table-link" to={`/cotizaciones/${encodeURIComponent(quote.folio)}`}>{quote.folio}</Link>
+          <span className="meta">{contact}{!quote.customerId ? ' (Prospecto)' : ''}</span>
+        </div>
+      },
+    },
+    {
+      key: 'garment',
+      header: 'Prenda',
+      hideOnTablet: true,
+      mobileRole: 'meta',
+      render: ({ quote }) => `${quote.draft.garment} · ${quote.quantity} pza(s)`,
+    },
+    {
+      key: 'validUntil',
+      header: 'Vigencia',
+      width: '140px',
+      mobileRole: 'meta',
+      render: ({ quote }) => formatValidDate(quote.validUntil),
+    },
+    {
+      key: 'status',
+      header: 'Estado',
+      width: '130px',
+      mobileRole: 'status',
+      render: ({ status }) => <span className="tag" data-quote-status={status}>{quoteStatusLabels[status]}</span>,
+    },
+    {
+      key: 'total',
+      header: 'Total',
+      align: 'end',
+      width: '130px',
+      mobileRole: 'value',
+      render: ({ quote }) => money.format((quote.unitPriceCents * quote.quantity) / 100),
+    },
+  ]
+
   return <>
-    <header className="page-heading"><h1 tabIndex={-1}>Pedidos y ventas</h1><p>Consulta anticipos, saldos, cotizaciones y el estado de cada pedido.</p></header>
-    <section className="card workflow-card" aria-labelledby="sales-title">
-      <div className="section-heading">
-        <h2 id="sales-title">{tab === 'orders' ? 'Pedidos registrados' : 'Cotizaciones'}</h2>
-        <Link className="button" to="/pedidos/configurador"><Icon name="plus" />{tab === 'orders' ? 'Nuevo pedido' : 'Nueva cotización'}</Link>
-      </div>
-      <div className="preview-actions" role="group" aria-label="Sección de ventas">
-        <button type="button" className="button button-secondary" aria-pressed={tab === 'orders'}
-          onClick={() => selectTab('orders')}>Pedidos ({orders.length})</button>
-        <button type="button" className="button button-secondary" aria-pressed={tab === 'quotes'}
-          onClick={() => selectTab('quotes')}>Cotizaciones ({quotes.length})</button>
-      </div>
+    <PageHeader
+      title="Pedidos y cotizaciones"
+      subtitle="Anticipos, saldos, cotizaciones y avance de cada pedido."
+      primaryAction={<Link className="button" to="/pedidos/configurador">
+        <Icon name="plus" />{tab === 'orders' ? 'Nuevo pedido' : 'Nueva cotización'}
+      </Link>}
+    />
+
+    <div className="tab-bar" role="tablist" aria-label="Sección de pedidos">
+      <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'orders'} onClick={() => selectTab('orders')}>
+        Pedidos ({orders.length})
+      </button>
+      <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'quotes'} onClick={() => selectTab('quotes')}>
+        Cotizaciones ({quotes.length})
+      </button>
+    </div>
+
+    <section className="data-surface" aria-label={tab === 'orders' ? 'Listado de pedidos' : 'Listado de cotizaciones'}>
       {tab === 'orders' ? <>
-        <div className="list-toolbar">
-          <div className="field"><label htmlFor="sale-search">Buscar por folio o cliente</label>
-            <input id="sale-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-          </div>
-          <div className="preview-actions" role="group" aria-label="Filtrar por saldo">
-            {balanceFilters.map((filter) => <button key={filter.value} type="button" className="button button-secondary"
-              aria-pressed={balance === filter.value} onClick={() => setParams(filter.value ? { saldo: filter.value } : {}, { replace: true })}>
-              {filter.label}
-            </button>)}
-          </div>
-        </div>
-        <p className="hint list-summary" role="status">
-          {visible.length} {visible.length === 1 ? 'pedido' : 'pedidos'}{pending > 0 && ` · ${money.format(pending / 100)} por cobrar en total`}
-        </p>
-        {visible.length ? <ul className="record-list">{visible.map((order) => <li key={order.id}>
-          <Link className="order-row" to={`/pedidos/${order.id}`}>
-            <span className="order-row-main"><strong>{order.id}</strong><span>{order.customer}</span></span>
-            <span className="order-row-detail">{order.garment}{order.sale && ` · ${day.format(new Date(order.sale.approvedAt))}`}</span>
-            <span className="order-row-tags"><StageTag stage={order.stage} />
-              <span className={order.balance ? 'tag tag-empty' : 'tag'}>{order.balance ? `Saldo ${money.format(order.balance)}` : 'Pagado'}</span></span>
-            <Icon name="chevron" />
-          </Link>
-        </li>)}</ul> : <p className="hint">No se encontraron pedidos con esos filtros.</p>}
+        <DataToolbar
+          search={{
+            id: 'sale-search',
+            label: 'Buscar por folio, cliente o prenda',
+            value: query,
+            onChange: setQuery,
+          }}
+          filters={{
+            activeCount: orderFilterCount,
+            content: <>
+              <div className="field">
+                <label htmlFor="orders-balance-filter">Saldo</label>
+                <select id="orders-balance-filter" value={balance} onChange={(event) => {
+                  setParams(event.target.value ? { saldo: event.target.value } : {}, { replace: true })
+                }}>
+                  {balanceFilters.map((filter) => <option key={filter.value} value={filter.value}>{filter.label}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="orders-stage-filter">Etapa</label>
+                <select id="orders-stage-filter" value={stageFilter} onChange={(event) => setStageFilter(event.target.value as '' | Stage)}>
+                  <option value="">Todas las etapas</option>
+                  {stages.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
+                </select>
+              </div>
+            </>,
+            onClear: () => {
+              setStageFilter('')
+              setParams({}, { replace: true })
+            },
+          }}
+          sort={{
+            options: orderSortOptions,
+            value: orderSort,
+            onChange: setOrderSort,
+          }}
+          countText={`${visibleOrders.length} ${visibleOrders.length === 1 ? 'pedido' : 'pedidos'}${pendingCents > 0 ? ` · ${money.format(pendingCents / 100)} por cobrar` : ''}`}
+        />
+        <DataTable
+          rows={visibleOrders}
+          getRowKey={(order) => order.id}
+          columns={orderColumns}
+          caption="Pedidos del taller"
+          empty={orders.length
+            ? <EmptyState
+              message="No hay pedidos que coincidan con los filtros."
+              action={{
+                label: 'Limpiar filtros',
+                variant: 'secondary',
+                onClick: () => { setQuery(''); setStageFilter(''); setParams({}, { replace: true }) },
+              }}
+            />
+            : <EmptyState
+              message="Aún no hay pedidos registrados."
+              action={{ label: 'Nuevo pedido', icon: 'plus', to: '/pedidos/configurador' }}
+            />}
+        />
       </> : <>
-        <div className="list-toolbar">
-          <div className="field"><label htmlFor="quote-search">Buscar por folio, cliente o prospecto</label>
-            <input id="quote-search" type="search" value={quoteQuery} onChange={(event) => setQuoteQuery(event.target.value)} />
-          </div>
-          <div className="preview-actions" role="group" aria-label="Filtrar cotizaciones por estado">
-            {quoteStatusFilters.map((filter) => <button key={filter.value} type="button" className="button button-secondary"
-              aria-pressed={quoteFilter === filter.value} onClick={() => setQuoteFilter(filter.value)}>
-              {filter.label}
-            </button>)}
-          </div>
-        </div>
-        <p className="hint list-summary" role="status">
-          {visibleQuotes.length} {visibleQuotes.length === 1 ? 'cotización' : 'cotizaciones'}
-        </p>
-        {visibleQuotes.length ? <ul className="record-list">{visibleQuotes.map(({ quote, status }) => {
-          const contact = quote.customerName ?? quote.prospectName ?? 'Prospecto'
-          const total = money.format((quote.unitPriceCents * quote.quantity) / 100)
-          return <li key={quote.folio}>
-            <Link className="order-row" to={`/cotizaciones/${encodeURIComponent(quote.folio)}`}>
-              <span className="order-row-main">
-                <strong>{quote.folio}</strong>
-                <span>{contact}{!quote.customerId ? ' (Prospecto)' : ''}</span>
-              </span>
-              <span className="order-row-detail">
-                {quote.draft.garment} · {quote.quantity} pieza(s) · Vigente hasta {formatValidDate(quote.validUntil)}
-              </span>
-              <span className="order-row-tags">
-                <span className="tag">{total}</span>
-                <span className={status === 'open' || status === 'accepted' ? 'tag' : 'tag tag-empty'} data-quote-status={status}>
-                  {quoteStatusLabels[status]}
-                </span>
-              </span>
-              <Icon name="chevron" />
-            </Link>
-          </li>
-        })}</ul> : <p className="hint">No se encontraron cotizaciones con esos filtros.</p>}
+        <DataToolbar
+          search={{
+            id: 'quote-search',
+            label: 'Buscar por folio, cliente o prospecto',
+            value: quoteQuery,
+            onChange: setQuoteQuery,
+          }}
+          filters={{
+            activeCount: quoteFilterCount,
+            content: <div className="field">
+              <label htmlFor="quotes-status-filter">Estado</label>
+              <select id="quotes-status-filter" value={quoteFilter} onChange={(event) => setQuoteFilter(event.target.value as '' | DisplayQuoteStatus)}>
+                {quoteStatusFilters.map((filter) => <option key={filter.value} value={filter.value}>{filter.label}</option>)}
+              </select>
+            </div>,
+            onClear: () => setQuoteFilter(''),
+          }}
+          sort={{
+            options: quoteSortOptions,
+            value: quoteSort,
+            onChange: setQuoteSort,
+          }}
+          countText={`${visibleQuotes.length} ${visibleQuotes.length === 1 ? 'cotización' : 'cotizaciones'}`}
+        />
+        <DataTable
+          rows={visibleQuotes}
+          getRowKey={({ quote }) => quote.folio}
+          columns={quoteColumns}
+          caption="Cotizaciones del taller"
+          empty={quotes.length
+            ? <EmptyState
+              message="No hay cotizaciones que coincidan con los filtros."
+              action={{
+                label: 'Limpiar filtros',
+                variant: 'secondary',
+                onClick: () => { setQuoteQuery(''); setQuoteFilter('') },
+              }}
+            />
+            : <EmptyState
+              message="Aún no hay cotizaciones registradas."
+              action={{ label: 'Nueva cotización', icon: 'plus', to: '/pedidos/configurador' }}
+            />}
+        />
       </>}
     </section>
   </>
@@ -204,10 +397,14 @@ export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string
 
   return <>
     <Link className="back-link no-print" to="/pedidos"><Icon name="back" />Pedidos</Link>
-    <header className="page-heading heading-with-tag">
-      <div><h1 tabIndex={-1}>Pedido {order.id}</h1><p>{order.customer}</p></div>
-      <StageTag stage={order.stage} />
-    </header>
+    <PageHeader
+      title={`Pedido ${order.id}`}
+      subtitle={order.customer}
+      tag={<StageTag stage={order.stage} />}
+      primaryAction={(order.sheet || (sale && pay))
+        ? <Link className="button button-secondary" to={`/fichas/${order.id}`}><Icon name="orders" />Abrir ficha técnica</Link>
+        : undefined}
+    />
     <div className="detail-grid">
       <section className="card workflow-card" aria-labelledby="account-title">
         <h2 id="account-title">Cuenta del pedido</h2>
@@ -238,13 +435,12 @@ export function SaleDetail({ order, pay }: { order: Order; pay?: (amount: string
         {sale && <><h3>Historial de pagos</h3>
           {sale.payments.length ? <ul className="record-list">{sale.payments.map((payment, index) =>
             <li className="payment-entry" key={index}><span>{payment.kind} · {date.format(new Date(payment.at))}</span><strong>{money.format(payment.cents / 100)}</strong></li>
-          )}</ul> : <p>Aún no hay pagos registrados.</p>}
+          )}</ul> : <p className="hint">Aún no hay pagos registrados.</p>}
         </>}
       </section>
       <section className="card workflow-card" aria-labelledby="sale-config">
         <h2 id="sale-config">Prenda aprobada</h2><strong>{order.garment}</strong><p>{order.specs}</p>
         {order.sheet?.embroideries?.length ? <EmbroideryZonesTable embroideries={order.sheet.embroideries} pockets={order.sheet.draft.pockets} /> : null}
-        {(order.sheet || (sale && pay)) && <Link className="button" to={`/fichas/${order.id}`}><Icon name="orders" />Abrir ficha técnica</Link>}
       </section>
     </div>
   </>
@@ -268,9 +464,13 @@ export function TechnicalSheet({ order, backTo, embroidery }: { order: Order; ba
   const threadBlocks = order.sheet?.threadBlocks
   return <article className="technical-sheet">
     <Link className="back-link no-print" to={backTo}><Icon name="back" />{backTo.startsWith('/pedidos/') ? `Pedido ${order.id}` : 'Producción'}</Link>
-    <header className="page-heading"><h1 tabIndex={-1}>Ficha técnica de producción</h1><p>Especificación aprobada para corte y bordado.</p></header>
+    <PageHeader
+      title="Ficha técnica de producción"
+      subtitle="Especificación aprobada para corte y bordado."
+      primaryAction={<button className="button no-print" type="button" onClick={() => window.print()}><Icon name="print" />Imprimir o guardar PDF</button>}
+    />
     <div className="sheet-banner"><div><strong>{order.id} · {order.garment}</strong>
-      <p>{order.customer && `${order.customer} · `}{date.format(new Date(approvedAt))}</p></div>
+      <p className="meta">{order.customer && `${order.customer} · `}{date.format(new Date(approvedAt))}</p></div>
       <span className="tag">Aprobada · v{order.sheet?.revision ?? 1}</span>
     </div>
     <div className="detail-grid">
@@ -312,11 +512,8 @@ export function TechnicalSheet({ order, backTo, embroidery }: { order: Order; ba
           }}><Icon name="download" />Descargar archivo DST</button>}
         </div>}
         {downloadFailed && <p className="field-error" role="alert">No pudimos descargar el archivo DST. Intenta de nuevo.</p>}
-        {!embroidery?.download && <p className="hint">Archivo DST pendiente de cargar en Inventario.</p>}</> : <p>Prenda sin bordado.</p>}
+        {!embroidery?.download && <p className="hint">Archivo DST pendiente de cargar en Productos.</p>}</> : <p>Prenda sin bordado.</p>}
       </section>
-    </div>
-    <div className="form-actions no-print">
-      <button className="button" type="button" onClick={() => window.print()}><Icon name="print" />Imprimir o guardar PDF</button>
     </div>
   </article>
 }

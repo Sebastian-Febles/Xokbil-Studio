@@ -6,20 +6,21 @@ import {
   type InventoryCatalog, type InventoryFields, type InventoryItem, type InventoryKind,
 } from '../../domain/inventory'
 import type { EmbroideryFileKind } from '../../domain/embroideryFiles'
-import type { FinishedGarment, ParsedFinishedGarment, ParsedFinishedMovement } from '../../domain/finishedGarments'
+import type { FinishedGarment, FinishedMovement, ParsedFinishedGarment, ParsedFinishedMovement } from '../../domain/finishedGarments'
 import type { Customer } from '../../domain/orders'
 import type { PriceList } from '../../domain/quotes'
 import { loadCustomers } from '../customers/customerData'
 import { loadPriceList, savePriceList } from '../orders/quoteData'
 import { downloadDst, loadDst, signEmbroideryImages, uploadEmbroideryFile } from './embroideryStorage'
 import {
-  createFinishedGarment, loadFinishedGarments, loadFinishedMovements, moveFinishedStock,
+  createFinishedGarment, loadAllFinishedMovements, loadFinishedGarments, loadFinishedMovements, moveFinishedStock,
 } from './finishedGarmentsData'
 import type { MoveResult } from './FinishedGarmentsPanel'
 import { Inventory, type InventoryResult, type InventoryUpdate } from './Inventory'
 import {
-  correctStock, findInventoryItem, inventoryColumns, inventoryTables, loadAdjustments, loadInventory, setMaterialColor,
-  stockColumns, toInventoryItem, type InventoryRow, type StockKind,
+  correctStock, findInventoryItem, inventoryColumns, inventoryTables, loadAdjustments, loadInventory,
+  loadWorkshopAdjustments, setMaterialColor, stockColumns, toInventoryItem,
+  type InventoryRow, type StockKind, type WorkshopAdjustmentEntry,
 } from './inventoryData'
 
 const permissionMessage = 'Tu cuenta no tiene permiso para modificar el inventario de este taller.'
@@ -29,29 +30,31 @@ type InventoryBundle = {
   finished: FinishedGarment[]
   priceList: PriceList | null
   customers: Customer[]
+  materialAdjustments: WorkshopAdjustmentEntry[]
+  finishedMovements: FinishedMovement[]
 }
 
 export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'admin' : 'production' }: DataProps & {
   canEdit: boolean; role?: WorkshopRole
 }) {
   const loader = useCallback(async (api: DataProps['client'], workshopId: string, signal: AbortSignal): Promise<InventoryBundle> => {
-    const [catalog, finished, priceList, customers] = await Promise.all([
+    const [catalog, finished, priceList, customers, materialAdjustments, finishedMovements] = await Promise.all([
       loadInventory(api, workshopId, signal),
       loadFinishedGarments(api, workshopId, signal).catch((): FinishedGarment[] => []),
       role === 'admin' ? loadPriceList(api, workshopId, signal).catch((): PriceList | null => null) : Promise.resolve(null),
       role === 'admin' || role === 'counter' ? loadCustomers(api, workshopId, signal).catch((): Customer[] => []) : Promise.resolve([]),
+      role === 'admin' ? loadWorkshopAdjustments(api, workshopId, signal).catch((): WorkshopAdjustmentEntry[] => []) : Promise.resolve([]),
+      loadAllFinishedMovements(api, workshopId, signal).catch((): FinishedMovement[] => []),
     ])
-    return { catalog, finished, priceList, customers }
+    return { catalog, finished, priceList, customers, materialAdjustments, finishedMovements }
   }, [role])
 
   const { data, setData, failed, retry } = useWorkshopData(client, workshop, loader)
-  // Reintentar la misma alta reutiliza el identificador y no duplica el registro.
   const pending = useRef<{ id: string; kind: InventoryKind; fingerprint: string } | null>(null)
   const [images, setImages] = useState<Record<string, string>>({})
   const imagePaths = (data?.catalog.embroideries ?? []).flatMap(({ referencePath }) => referencePath ? [referencePath] : [])
   const missingImages = imagePaths.filter((path) => !images[path]).join('|')
 
-  // Firma las imágenes de referencia que todavía no tienen URL. Si falla, el catálogo se muestra con iconos.
   useEffect(() => {
     if (!missingImages) return
     let active = true
@@ -98,11 +101,15 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
       try {
         const item = await correctStock(client, workshop, kind, expected, { ...fields, stock: fields.stock ?? 0 })
         store(kind, item)
+        if (role === 'admin') {
+          void loadWorkshopAdjustments(client, workshop, AbortSignal.timeout(10000))
+            .then((rows) => setData((current) => current && { ...current, materialAdjustments: rows }))
+            .catch(() => undefined)
+        }
         return { item }
       } catch (failure) {
         const reason = businessError(failure)
         if (!reason) throw failure
-        // Si otra cuenta cambió el registro, el formulario se vuelve a abrir con los datos vigentes.
         const current = reason.startsWith('Otra cuenta') ? await findInventoryItem(client, workshop, kind, expected.id) : undefined
         if (current) store(kind, current)
         return { message: reason, current }
@@ -117,7 +124,6 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
       store(kind, item)
       return { item }
     }
-    // Ninguna fila coincidió: otra cuenta cambió el registro o una respuesta anterior se perdió.
     const current = await findInventoryItem(client, workshop, kind, expected.id)
     if (!current) return { message: canEdit ? 'El registro ya no está disponible. Recarga el inventario.' : permissionMessage }
     store(kind, current)
@@ -129,7 +135,6 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
     const result = await uploadEmbroideryFile(client, workshop, item, kind, file)
     if ('item' in result) {
       store('embroideries', result.item)
-      // Una imagen nueva en la misma ruta necesita otra URL firmada para no mostrar la anterior en caché.
       if (kind === 'reference' && result.item.referencePath) {
         const signed = await signEmbroideryImages(client, [result.item.referencePath]).catch(() => ({}))
         setImages((current) => ({ ...current, ...signed }))
@@ -152,8 +157,11 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
   }
 
   async function refreshFinished() {
-    const latest = await loadFinishedGarments(client, workshop, AbortSignal.timeout(10000))
-    setData((current) => current && { ...current, finished: latest })
+    const [latest, latestMoves] = await Promise.all([
+      loadFinishedGarments(client, workshop, AbortSignal.timeout(10000)),
+      loadAllFinishedMovements(client, workshop, AbortSignal.timeout(10000)).catch((): FinishedMovement[] => []),
+    ])
+    setData((current) => current && { ...current, finished: latest, finishedMovements: latestMoves })
   }
 
   async function handleCreateFinished(input: ParsedFinishedGarment) {
@@ -173,6 +181,9 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
         ...current,
         finished: current.finished.map((entry) => entry.id === item.id ? { ...entry, stock } : entry),
       })
+      void loadAllFinishedMovements(client, workshop, AbortSignal.timeout(10000))
+        .then((rows) => setData((current) => current && { ...current, finishedMovements: rows }))
+        .catch(() => undefined)
       return { stock }
     } catch (failure) {
       const isConflict = Boolean(failure && typeof failure === 'object' && 'code' in failure && failure.code === '40001')
@@ -201,7 +212,6 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
     images, download: (item: InventoryItem) => downloadDst(client, item), loadDst: loadDesign,
     upload: canEdit ? upload : undefined,
   }
-
   const history = useCallback((item: InventoryItem) => loadAdjustments(client, workshop, item.id), [client, workshop])
   const finishedHistory = useCallback((itemId: string) => loadFinishedMovements(client, workshop, itemId), [client, workshop])
 
@@ -215,7 +225,9 @@ export function InventoryPage({ client, workshop, canEdit, role = canEdit ? 'adm
     onCreateFinished={canEdit ? handleCreateFinished : undefined}
     onMoveFinished={handleMoveFinished}
     loadFinishedMovements={finishedHistory}
+    materialAdjustments={data.materialAdjustments}
+    finishedMovements={data.finishedMovements}
     priceList={data.priceList}
     onSavePriceList={canEdit ? handleSavePriceList : undefined}
-  /> : <LoadingData title="Inventario y catálogos" failed={failed} retry={retry} />
+  /> : <LoadingData title="Productos" failed={failed} retry={retry} />
 }
