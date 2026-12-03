@@ -116,64 +116,65 @@
   --light-btn-text: var(--text);
 }
 
+/* Modo oscuro: grafito neutro con el jade de la marca como acento y la arena en la greca. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0F1F1A;
-  --surface: #16291F;
-  --surface-raised: #20362B;
-  --surface-muted: #1C3027;
-  --row-hover: #243D30;
-  --row-selected: #2D493B;
-  --border: #435A4D;
-  --border-control: #879D8F;
-  --text: #F5F1E9;
-  --muted: #B8C9BD;
-  --action: #87C5A2;
-  --action-hover: #9CD4B2;
-  --action-pressed: #74B690;
-  --on-action: #142B25;
-  --info: #B5CEFA;
-  --info-bg: #263A53;
-  --success: #B0E3BF;
-  --success-bg: #244835;
-  --warning: #F6D88F;
-  --warning-bg: #4D3D20;
-  --error: #FFBEB3;
-  --error-bg: #502E2D;
-  --focus: #B5CEFA;
-  --focus-on-nav: #F4D89B;
-  --nav-bg: #142B25;
-  --nav-text: #E7EFE9;
-  --nav-hover: #254237;
-  --nav-active: #315846;
-  --nav-active-text: #FFFFFF;
-  --nav-muted: #B6C9BF;
-  --nav-mobile-bg: #16291F;
-  --nav-mobile-text: #D4E1D7;
-  --nav-mobile-active: #2D493B;
-  --nav-mobile-active-text: #F5F1E9;
-  --disabled-bg: #2C4136;
-  --disabled-text: #BDCDC1;
-  --preview-bg: #1C3027;
-  --preview-grid: #52675A;
-  --skeleton-bg: #344B3E;
-  --pending-bg: #4D3D20;
-  --pending-text: #F6D88F;
-  --cutting-bg: #263A53;
-  --cutting-text: #B5CEFA;
-  --embroidery-bg: #412E4D;
-  --embroidery-text: #EAD2F5;
-  --assembly-bg: #4B3228;
-  --assembly-text: #F6CCAD;
-  --ready-bg: #244835;
-  --ready-text: #B0E3BF;
-  --delivered-bg: #304438;
-  --delivered-text: #DCE8DE;
-  --chart-green: #87C5A2;
-  --chart-blue: #B5CEFA;
-  --chart-amber: #F6D88F;
-  --chart-red: #FFBEB3;
-  --shadow-1: 0 4px 12px rgb(0 0 0 / 0.36);
+  --bg: #0C0E0F;
+  --surface: #131618;
+  --surface-raised: #1A1E21;
+  --surface-muted: #171A1D;
+  --row-hover: #1C2125;
+  --row-selected: #10302A;
+  --border: #262B30;
+  --border-control: #5E6872;
+  --text: #F2F4F3;
+  --muted: #A1AAB1;
+  --action: #3DDC97;
+  --action-hover: #5FE6AA;
+  --action-pressed: #2BC584;
+  --on-action: #05291B;
+  --info: #7CB4FF;
+  --info-bg: #13243A;
+  --success: #6EE7A8;
+  --success-bg: #0F2A1F;
+  --warning: #F5C451;
+  --warning-bg: #2E2410;
+  --error: #FF8A80;
+  --error-bg: #351716;
+  --focus: #7CB4FF;
+  --focus-on-nav: #F5C451;
+  --nav-bg: #090B0C;
+  --nav-text: #D9DEE2;
+  --nav-hover: #15191C;
+  --nav-active: #10302A;
+  --nav-active-text: #6EEBB0;
+  --nav-muted: #8C959D;
+  --nav-mobile-bg: #111416;
+  --nav-mobile-text: #B3BCC3;
+  --nav-mobile-active: #10302A;
+  --nav-mobile-active-text: #6EEBB0;
+  --disabled-bg: #1E2226;
+  --disabled-text: #8C959D;
+  --preview-bg: #171B1E;
+  --preview-grid: #2A3035;
+  --skeleton-bg: #22272B;
+  --pending-bg: #2E2410;
+  --pending-text: #F5C451;
+  --cutting-bg: #13243A;
+  --cutting-text: #8EC1FF;
+  --embroidery-bg: #2A1838;
+  --embroidery-text: #D7AEFB;
+  --assembly-bg: #35190F;
+  --assembly-text: #FFB38A;
+  --ready-bg: #0F2A1F;
+  --ready-text: #6EE7A8;
+  --delivered-bg: #1E2328;
+  --delivered-text: #C2CAD0;
+  --chart-green: #3DDC97;
+  --chart-blue: #7CB4FF;
+  --chart-amber: #F5C451;
+  --chart-red: #FF8A80;
+  --shadow-1: 0 8px 24px rgb(0 0 0 / 0.45);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -791,11 +792,22 @@ main { max-width: 1440px; margin: 0 auto; padding: var(--space-6); }
   gap: var(--space-3);
   margin-block: var(--space-4);
 }
+/* Cinco indicadores: una fila en escritorio y 3 + 2 o 2 + 2 + 1 en pantallas menores, sin dejar uno huérfano. */
 .kpi-grid-5 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-3);
   margin-block: var(--space-4);
+}
+@media (max-width: 1279px) {
+  .kpi-grid-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .kpi-grid-5 > * { grid-column: span 2; }
+  .kpi-grid-5 > :nth-child(n + 4) { grid-column: span 3; }
+}
+@media (max-width: 650px) {
+  .kpi-grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-grid-5 > *, .kpi-grid-5 > :nth-child(n + 4) { grid-column: auto; }
+  .kpi-grid-5 > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 .kpi-card {
   display: grid;
