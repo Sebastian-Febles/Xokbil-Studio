@@ -2,7 +2,7 @@
 
 Aplicación web para talleres de confección de Tekit, Yucatán. Mostrador, Producción y Administración trabajan sobre el mismo folio desde que el cliente cotiza o aprueba una prenda hasta su entrega, además del punto de venta en tienda, inventario de materiales y prendas terminadas, compras, gastos, etiquetas y reportes. Los datos y los permisos viven en Supabase.
 
-- **Aplicación publicada:** https://xokbil-studio.netlify.app
+- **Aplicación publicada:** https://xokbil-studio.vercel.app
 - **Documentación técnica:** [`docs/`](docs/README.md)
 
 ## Estructura del repositorio
@@ -57,7 +57,8 @@ Sin `.env.local`, la aplicación muestra la pantalla **Configuración incompleta
 
 ## Publicación y revisión automática
 
-- **Netlify (`netlify.toml`):** publica `dist/` desde `main` con encabezados de seguridad (`Permissions-Policy` habilita `camera=(self)` para el escáner de códigos en Nueva venta) y rutas `HashRouter`.
+- **Vercel (`vercel.json`):** publica `dist/` desde `main` en https://xokbil-studio.vercel.app con encabezados de seguridad (`Permissions-Policy` habilita `camera=(self)` para el escáner de códigos en Nueva venta) y rutas `HashRouter`. Cada pull request genera una vista previa.
+- **Netlify (`netlify.toml`):** publicación anterior en https://xokbil-studio.netlify.app; se conserva con la misma configuración, pero su plan gratuito pausa los despliegues al agotar los créditos del mes.
 - **GitHub Actions (`.github/workflows/revision.yml`):** ejecuta `npm test` y `npm run build` (incluyendo `npm run check:estructura`) en cada pull request y cada cambio en `main`.
 
 Para el detalle completo de casos de uso, diseño, contrato de funciones SQL, base de datos y decisiones de arquitectura, consulta [`docs/README.md`](docs/README.md).

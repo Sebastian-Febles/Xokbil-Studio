@@ -197,7 +197,7 @@ export function PreferencesPage({ client, workshop, workshopName }: DataProps & 
 
   if (!data) return <LoadingData title="Preferencias" failed={failed} retry={retry} />
 
-  const appOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://xokbil-studio.netlify.app'
+  const appOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://xokbil-studio.vercel.app'
 
   const teamColumns: DataTableColumn<TeamMember>[] = [
     {

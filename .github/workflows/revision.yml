@@ -1,5 +1,5 @@
 # Revisión automática: corre las pruebas y la compilación en cada pull request y en cada cambio de main.
-# Usa Node 22, la misma versión que Netlify (netlify.toml). No necesita las variables de Supabase:
+# Usa Node 22, compatible con la publicación en Vercel y Netlify. No necesita las variables de Supabase:
 # las pruebas no se conectan a la base de datos y la compilación no incluye claves.
 name: Revisión
 
