@@ -41,3 +41,14 @@ test('isGoogleAuthEnabled solo activa Google cuando VITE_GOOGLE_AUTH es exactame
   assert.equal(isGoogleAuthEnabled({}), false)
   assert.equal(isGoogleAuthEnabled(undefined), false)
 })
+
+test('animatedValue cuenta de un valor a otro y termina exacto', async () => {
+  const { animatedValue } = await import('../src/domain/presentation.ts')
+  assert.equal(animatedValue(0, 100, 0), 0)
+  assert.equal(animatedValue(0, 100, 1), 100)
+  assert.equal(animatedValue(0, 100, 2), 100)
+  assert.equal(animatedValue(0, 100, 0.5), 87.5)
+  assert.equal(animatedValue(50, -50, 1), -50)
+  assert.equal(animatedValue(Number.NaN, 10, 1), 10)
+  assert.equal(animatedValue(5, 10, Number.NaN), 5)
+})

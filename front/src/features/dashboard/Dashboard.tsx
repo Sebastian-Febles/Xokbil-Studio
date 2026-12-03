@@ -1,13 +1,14 @@
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { greetingFor } from '../../domain/greeting'
-import { stageCounts, type Order } from '../../domain/orders'
+import { activeStageBreakdown, stageCounts, type Order } from '../../domain/orders'
 import { money } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { EmptyState } from '../../ui/EmptyState'
 import { KpiCard } from '../../ui/KpiCard'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon, StageTag } from '../../ui/visuals'
+import { useInView } from '../../ui/useInView'
 import { XokbilEmblem } from '../../ui/XokbilEmblem'
 
 export type PendingTask = {
@@ -20,6 +21,46 @@ export type PendingTask = {
 }
 
 const dateFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' })
+const formatMoney = (value: number) => money.format(value)
+const stageShort: Record<string, string> = { 'En corte': 'Corte', 'En bordado': 'Bordado', 'En armado': 'Armado', 'Listo para entrega': 'Listo' }
+
+/** Barra apilada con los pedidos del taller por etapa; cada tramo crece al aparecer. */
+function StagePipeline({ orders, canProduce }: { orders: Order[]; canProduce: boolean }) {
+  const breakdown = activeStageBreakdown(orders)
+  const total = breakdown.reduce((sum, item) => sum + item.count, 0)
+  const { ref, visible } = useInView<HTMLElement>(0.25)
+  if (total === 0) return null
+  const summary = breakdown.filter((item) => item.count > 0).map((item) => `${item.stage}: ${item.count}`).join(', ')
+
+  return <section ref={ref} className="card pipeline-card" aria-labelledby="pipeline-title" data-visible={visible ? 'true' : undefined}>
+    <div className="pipeline-header">
+      <h2 id="pipeline-title">Pedidos en el taller</h2>
+      <span className="meta">{total} {total === 1 ? 'pedido' : 'pedidos'} sin entregar</span>
+    </div>
+    <div className="pipeline-bar" role="img" aria-label={`Pedidos por etapa. ${summary}.`}>
+      {breakdown.filter((item) => item.count > 0).map((item, index) => <span
+        key={item.stage}
+        className="pipeline-segment"
+        data-stage={item.stage}
+        style={{ '--share': item.share, '--i': index } as CSSProperties}
+      />)}
+    </div>
+    <ul className="pipeline-legend">
+      {breakdown.map((item, index) => {
+        const content = <>
+          <span className="pipeline-dot" data-stage={item.stage} aria-hidden="true" />
+          <span className="pipeline-label">{stageShort[item.stage] ?? item.stage}</span>
+          <strong className="pipeline-count">{item.count}</strong>
+        </>
+        return <li key={item.stage} style={{ '--i': index } as CSSProperties} data-empty={item.count === 0 ? 'true' : undefined}>
+          {canProduce
+            ? <Link className="pipeline-item" to={`/produccion?etapa=${encodeURIComponent(item.stage).replace(/%20/g, '+')}`}>{content}</Link>
+            : <span className="pipeline-item">{content}</span>}
+        </li>
+      })}
+    </ul>
+  </section>
+}
 
 export function Dashboard({
   orders, canSell, canProduce, finishedStock = 0, tasks = [],
@@ -138,7 +179,8 @@ export function Dashboard({
           label="Por cobrar"
           icon="wallet"
           index={2}
-          value={money.format(pendingCents / 100)}
+          value={pendingCents / 100}
+          format={formatMoney}
           to="/clientes?vista=por-cobrar"
         />
         : <KpiCard
@@ -156,6 +198,8 @@ export function Dashboard({
         to="/inventario?tab=prendas"
       />
     </div>
+
+    <StagePipeline orders={orders} canProduce={canProduce} />
 
     <section className="data-surface" aria-labelledby="recent-title">
       <div className="section-heading section-heading-padded">
