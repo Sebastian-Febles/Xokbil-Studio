@@ -1,5 +1,7 @@
 import { useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { downloadCsv } from '../../lib/csvDownload'
 import { LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
 import type { Customer } from '../../domain/orders'
 import { loadSales } from '../orders/orderData'
@@ -12,6 +14,7 @@ async function loadDirectory(client: SupabaseClient, workshop: string, signal: A
 }
 
 export function CustomersPage({ client, workshop }: DataProps) {
+  const [params] = useSearchParams()
   const { data, setData, failed, retry } = useWorkshopData(client, workshop, loadDirectory)
   const pending = useRef<{ id: string; fields: Omit<Customer, 'id'> } | null>(null)
 
@@ -46,6 +49,31 @@ export function CustomersPage({ client, workshop }: DataProps) {
     return customer
   }
 
-  return data ? <Customers customers={data.customers} orders={data.orders} add={add} />
-    : <LoadingData title="Clientes del taller" failed={failed} retry={retry} />
+  function exportCsv() {
+    if (!data) return
+    if (params.get('vista') === 'por-cobrar') {
+      const owedOrders = data.orders.filter((order) => order.balance > 0)
+      downloadCsv('cuentas-por-cobrar.csv', owedOrders, [
+        { header: 'Folio', value: (o) => o.id },
+        { header: 'Cliente', value: (o) => o.customer },
+        { header: 'Prenda', value: (o) => o.garment },
+        { header: 'Etapa', value: (o) => o.stage },
+        { header: 'Total MXN', value: (o) => o.sale ? (o.sale.totalCents / 100).toFixed(2) : '' },
+        { header: 'Saldo MXN', value: (o) => o.balance.toFixed(2) },
+      ])
+    } else {
+      downloadCsv('clientes-xokbil.csv', data.customers, [
+        { header: 'Nombre', value: (c) => c.name },
+        { header: 'Teléfono', value: (c) => c.phone },
+        { header: 'Talla habitual', value: (c) => c.usualSize },
+      ])
+    }
+  }
+
+  return data ? <Customers
+    customers={data.customers}
+    orders={data.orders}
+    add={add}
+    extraActions={[{ label: 'Exportar CSV', icon: 'export', onClick: exportCsv, disabled: data.customers.length === 0 }]}
+  /> : <LoadingData title="Clientes" failed={failed} retry={retry} />
 }

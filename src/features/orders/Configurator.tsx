@@ -13,6 +13,7 @@ import { money } from '../../lib/format'
 import { Garment, type GarmentZoomZone } from '../../ui/Garment'
 import { drawingNumber as measure, garmentUnitsPerCm, stripRepeats, threadTone, zoneArea } from '../../ui/garmentShape'
 import { DstPreview, useDstDesigns } from '../../ui/DstPreview'
+import { PageHeader } from '../../ui/PageHeader'
 import { Icon } from '../../ui/visuals'
 
 const steps = ['Prenda y tela', 'Piezas y alforzas', 'Bordado', 'Resumen']
@@ -50,7 +51,7 @@ export type SaveQuoteInput = {
 }
 
 export function Configurator({
-  customers, initialCustomer, initialDraft, initialPrice, fromQuote, priceList,
+  customers, initialCustomer, initialDraft, initialPrice, fromQuote, priceList, defaultQuoteDays = 15,
   onConfirm, onSaveQuote, onRegisterProspect, pendingOrderFolio, onRetryAcceptQuote,
   catalog, presets, loadDst,
 }: {
@@ -60,6 +61,7 @@ export function Configurator({
   initialPrice?: string
   fromQuote?: QuoteRecord
   priceList?: PriceList | null
+  defaultQuoteDays?: number
   onConfirm: (customerId: string, draft: Draft, price: string, deposit: string) => boolean | Promise<boolean>
   onSaveQuote?: (input: SaveQuoteInput) => Promise<void>
   onRegisterProspect?: (prospect: { name: string; phone: string; usualSize: string }) => Promise<Customer>
@@ -110,7 +112,7 @@ export function Configurator({
   const [recipientKind, setRecipientKind] = useState<'customer' | 'prospect'>(initialCustomer ? 'customer' : 'prospect')
   const [prospectName, setProspectName] = useState('')
   const [prospectPhone, setProspectPhone] = useState('')
-  const [validDays, setValidDays] = useState('15')
+  const [validDays, setValidDays] = useState(String(defaultQuoteDays))
   const [quoteIssue, setQuoteIssue] = useState('')
   const [savingQuote, setSavingQuote] = useState(false)
   const [registeringProspect, setRegisteringProspect] = useState(false)
@@ -417,12 +419,12 @@ export function Configurator({
   const disabledAll = saving || savingQuote || registeringProspect
 
   return <>
-    <header className="page-heading">
-      <h1 tabIndex={-1}>{fromQuote ? `Convertir cotización ${fromQuote.folio}` : 'Configurador de prenda'}</h1>
-      <p>{fromQuote
+    <PageHeader
+      title={fromQuote ? `Convertir cotización ${fromQuote.folio}` : 'Configurador de prenda'}
+      subtitle={fromQuote
         ? 'Revisa la configuración de la cotización, captura el anticipo y confirma el pedido.'
-        : 'Captura la prenda y revisa el pedido o la cotización con el cliente.'}</p>
-    </header>
+        : 'Captura la prenda y revisa el pedido o la cotización con el cliente.'}
+    />
     <ol className="stepper" aria-label="Pasos de configuración">
       {steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} data-done={index < step || undefined}>
         {index < step && !disabledAll

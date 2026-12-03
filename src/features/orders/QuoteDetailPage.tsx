@@ -3,18 +3,21 @@ import { Link, useParams } from 'react-router-dom'
 import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
 import { loadDst } from '../inventory/embroideryStorage'
 import { loadInventory } from '../inventory/inventoryData'
+import { loadWorkshopSettings } from '../preferences/settingsData'
 import { cancelWorkshopQuote, loadQuotes } from './quoteData'
 import { QuoteDetail } from './QuoteDetail'
 
-export function QuoteDetailPage({ client, workshop }: DataProps) {
+export function QuoteDetailPage({ client, workshop, workshopName }: DataProps & { workshopName?: string }) {
   const { folio = '' } = useParams()
   const loader = useCallback(async (api: DataProps['client'], workshopId: string, signal: AbortSignal) => {
-    const [quotes, catalog] = await Promise.all([
+    const [quotes, catalog, settings] = await Promise.all([
       loadQuotes(api, workshopId, signal, folio),
       loadInventory(api, workshopId, signal),
+      loadWorkshopSettings(api, workshopId, signal),
     ])
     return {
       quote: quotes[0],
+      settings,
       catalog: {
         fabrics: catalog.fabrics,
         threads: catalog.threads,
@@ -52,5 +55,6 @@ export function QuoteDetailPage({ client, workshop }: DataProps) {
     }
   }
 
-  return <QuoteDetail quote={activeQuote} catalog={data.catalog} loadDst={loadDesign} onCancel={handleCancel} />
+  return <QuoteDetail quote={activeQuote} catalog={data.catalog} loadDst={loadDesign}
+    onCancel={handleCancel} workshopName={workshopName} settings={data.settings} />
 }

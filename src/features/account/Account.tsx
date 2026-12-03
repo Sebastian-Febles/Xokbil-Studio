@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { passwordLimits, validatePasswordChange, type PasswordFields, type PasswordIssue } from '../../domain/account'
+import { PageHeader } from '../../ui/PageHeader'
 
 /** Cambia la contraseña. Devuelve el problema a mostrar o si se cerraron las sesiones de otros equipos. */
 export type ChangePassword = (fields: Omit<PasswordFields, 'confirm'>) => Promise<PasswordIssue | { othersClosed: boolean }>
@@ -69,7 +70,7 @@ export function Account({ email, role, workshop, change }: {
   </div>
 
   return <>
-    <header className="page-heading"><h1 tabIndex={-1}>Mi cuenta</h1><p>Consulta tu acceso y cambia tu contraseña.</p></header>
+    <PageHeader title="Mi cuenta" subtitle="Consulta tu acceso y cambia tu contraseña." />
     <div className="account-grid">
       <section className="card workflow-card" aria-labelledby="account-title">
         <h2 id="account-title">Tu acceso</h2>

@@ -89,6 +89,28 @@ export async function loadFinishedMovements(
   }))
 }
 
+export async function loadAllFinishedMovements(
+  client: SupabaseClient, workshop: string, signal: AbortSignal, limit = 100,
+): Promise<FinishedMovement[]> {
+  const { data, error } = await client.from('finished_garment_movements')
+    .select('id,item_id,kind,quantity_delta,stock_before,stock_after,unit_price_cents,customer_id,note,created_at,customer:customers(name)')
+    .eq('workshop_id', workshop).order('created_at', { ascending: false }).limit(limit).abortSignal(signal)
+  if (error) throw error
+  return (data as unknown as MovementRow[]).map((row) => ({
+    id: row.id,
+    itemId: row.item_id,
+    kind: row.kind,
+    quantityDelta: row.quantity_delta,
+    stockBefore: row.stock_before,
+    stockAfter: row.stock_after,
+    unitPriceCents: row.unit_price_cents ?? undefined,
+    customerId: row.customer_id ?? undefined,
+    customerName: row.customer?.name ?? undefined,
+    note: row.note ?? undefined,
+    createdAt: row.created_at,
+  }))
+}
+
 export async function createFinishedGarment(
   client: SupabaseClient, workshop: string, input: ParsedFinishedGarment,
 ) {

@@ -7,8 +7,10 @@ import { money } from '../../lib/format'
 import { useDstDesigns } from '../../ui/DstPreview'
 import { Garment } from '../../ui/Garment'
 import { drawingNumber as measure, threadTone } from '../../ui/garmentShape'
-import { Icon } from '../../ui/visuals'
+import { PageHeader } from '../../ui/PageHeader'
+import { Greca, Icon } from '../../ui/visuals'
 import { WorkshopLogo } from '../../ui/WorkshopLogo'
+import type { WorkshopSettings } from '../preferences/settingsData'
 import { EmbroideryZonesTable } from './Sales'
 
 const dateFormatter = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })
@@ -18,11 +20,13 @@ function formatIsoDate(isoDate: string) {
   return Number.isNaN(parsed.getTime()) ? isoDate : dateFormatter.format(parsed)
 }
 
-export function QuoteDetail({ quote, catalog, loadDst, onCancel }: {
+export function QuoteDetail({ quote, catalog, loadDst, onCancel, workshopName, settings }: {
   quote: QuoteRecord
   catalog: OrderCatalog
   loadDst?: (path: string) => Promise<DstDesign>
   onCancel: () => Promise<void>
+  workshopName?: string
+  settings?: WorkshopSettings
 }) {
   const [cancelling, setCancelling] = useState(false)
   const [error, setError] = useState('')
@@ -90,23 +94,27 @@ export function QuoteDetail({ quote, catalog, loadDst, onCancel }: {
 
   return <article className="technical-sheet quote-sheet">
     <Link className="back-link no-print" to="/pedidos?vista=cotizaciones"><Icon name="back" />Cotizaciones</Link>
-    <header className="page-heading heading-with-tag">
-      <div>
-        <h1 tabIndex={-1}>Cotización {quote.folio}</h1>
-        <p>{contactName}{contactPhone ? ` · ${contactPhone}` : ''}{!quote.customerId ? ' (Prospecto)' : ''}</p>
-      </div>
-      <span className={status === 'open' ? 'tag' : 'tag tag-empty'} data-quote-status={status}>{quoteStatusLabels[status]}</span>
-    </header>
+    <PageHeader
+      title={`Cotización ${quote.folio}`}
+      subtitle={`${contactName}${contactPhone ? ` · ${contactPhone}` : ''}${!quote.customerId ? ' (Prospecto)' : ''}`}
+      tag={<span className="tag" data-quote-status={status}>{quoteStatusLabels[status]}</span>}
+      primaryAction={<button className="button no-print" type="button" onClick={() => window.print()}><Icon name="print" />Imprimir o guardar PDF</button>}
+    />
 
     <div className="sheet-banner quote-banner">
+      <Greca className="sheet-banner-greca" />
       <div className="quote-banner-brand">
         <WorkshopLogo />
         <div>
           <strong>{quote.folio} · {draft.garment}</strong>
-          <p>{contactName} · Vigente hasta el {validUntilText}</p>
+          <p className="meta">{contactName} · Vigente hasta el {validUntilText}</p>
+          {settings && (workshopName || settings.address || settings.phone || settings.email || settings.rfc) && <p className="meta">
+            {[workshopName, settings.address, settings.phone, settings.email, settings.rfc ? `RFC ${settings.rfc}` : '']
+              .filter(Boolean).join(' · ')}
+          </p>}
         </div>
       </div>
-      <span className="tag">{totalText}</span>
+      <span className="money" style={{ fontSize: 20, fontWeight: 700 }}>{totalText}</span>
     </div>
 
     <div className="detail-grid">

@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { Stage } from '../domain/orders'
 
 const paths = {
@@ -25,6 +26,24 @@ const paths = {
   sun: 'M12 16.2a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4z M12 3.5v1.5m0 14v1.5M3.5 12H5m14 0h1.5M6 6l1 1m10 10 1 1m0-12-1 1M7 17l-1 1',
   moon: 'M19.9 14.2A8.5 8.5 0 0 1 9.8 4.1a8.2 8.2 0 1 0 10.1 10.1z',
   monitor: 'M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z M12 16.5v3.3 M8 20h8',
+  cart: 'M3 4h2l2.4 12h11.4l2.2-9H6 M9 20a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6z M18 20a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6z',
+  cash: 'M4 6h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 6z M12 14.7a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4z M5.5 10h1m10 4h1',
+  card: 'M4.8 5h14.4A1.8 1.8 0 0 1 21 6.8v10.4a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 17.2V6.8A1.8 1.8 0 0 1 4.8 5z M3.3 9.5h17.4 M6.5 15h4 M15.5 15h2',
+  transfer: 'M3.5 8.2h16.8 M16 4l4.3 4.2L16 12.4 M20.5 15.8H3.7 M8 11.6l-4.3 4.2L8 20',
+  receipt: 'M6 3.5 9 5l3-1.5L15 5l3-1.5v17L15 19l-3 1.5L9 19l-3 1.5z M9 9h6 M9 12.6h6 M12 16.3h3',
+  barcode: 'M3 5.5h2M3 5.5v3 M21 5.5h-2m2 0v3 M3 18.5h2m-2 0v-3 M21 18.5h-2m2 0v-3 M6.5 7v10 M10 7v10 M13.3 7v10 M15.5 7v10 M18 7v10',
+  tag: 'M3.5 4.2h8.8l8.2 8.2a1.3 1.3 0 0 1 0 1.8l-6.3 6.3a1.3 1.3 0 0 1-1.8 0l-8.9-8.9z M8 9a1.4 1.4 0 1 0 0-2.8A1.4 1.4 0 0 0 8 9z',
+  truck: 'M3.3 5.5h11v11H3.3z M14.3 9.5h4l2.5 3.7v3.3h-6.5 M6.7 20a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z M17.8 20a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z',
+  'wallet-out': 'M20 10V6.5H5.6A2.1 2.1 0 0 0 3.5 8.6v8.8A2.1 2.1 0 0 0 5.6 19.5H12 M3.5 9.5H20 M15 15h6 M18 12l3 3-3 3',
+  chart: 'M4.2 4.2v15.6h15.6 M8 16v-4 M12 16V8.5 M16 16v-6.2 M19.8 7l-3-3-3 3',
+  settings: 'M9.3 4 10 6.1l2 1 2-1 .7-2.1 2.8 1.6-.5 2.2 1.2 1.9 2.3.2v3.2l-2.3.2-1.2 1.9.5 2.2-2.8 1.6-1-1.9-2-.3-2 .9-.4 2.1-2.8-1.6.5-2.2-1.2-1.9-2.3-.2v-3.2l2.3-.2 1.2-1.9-.5-2.2z M12 14.9a2.9 2.9 0 1 0 0-5.8 2.9 2.9 0 0 0 0 5.8z',
+  team: 'M12 10.3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6.7 19v-1.4a4.2 4.2 0 0 1 4.2-4.2h2.2a4.2 4.2 0 0 1 4.2 4.2V19 M5.8 6.2a2.5 2.5 0 0 0 0 4.8 M3.2 17.5v-1.1c0-1.6 1-2.9 2.6-3.3 M18.2 6.2a2.5 2.5 0 0 1 0 4.8 M20.8 17.5v-1.1c0-1.6 1-2.9 2.6-3.3',
+  more: 'M5.5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M18.5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  filter: 'M3.6 5h16.8L14 13v5l-4 1.5V13z',
+  sort: 'M7 4v15m-3.2-3.2L7 19l3.2-3.2 M14 5h6 M14 10h4 M14 15h2',
+  search: 'M10.7 16.8a6.1 6.1 0 1 0 0-12.2 6.1 6.1 0 0 0 0 12.2z M15 15l5.1 5.1',
+  export: 'M12 14V3.8 M8.2 7.6 12 3.8l3.8 3.8 M5 10v9h14v-9 M8.2 16h7.6',
+  alert: 'M11 4.4a1.15 1.15 0 0 1 2 0l7.2 13.3a1.15 1.15 0 0 1-1 1.7H4.8a1.15 1.15 0 0 1-1-1.7z M12 9v4.6 M12 16.6h.1',
 } as const
 
 export type IconName = keyof typeof paths
@@ -35,4 +54,18 @@ export function Icon({ name }: { name: IconName }) {
 
 export function StageTag({ stage }: { stage: Stage }) {
   return <span className="tag stage-tag" data-stage={stage}>{stage}</span>
+}
+
+/** Greca decorativa de Xokbil. Reservada para barra de marca, acceso y cabeceras impresas. */
+/** Franja de greca: un escalón de 24 × 14 px que se repite a lo ancho sin escalarse ni cortarse. */
+export function Greca({ className = '' }: { className?: string }) {
+  const id = useId()
+  return <svg aria-hidden="true" className={`greca-motif ${className}`.trim()}>
+    <defs>
+      <pattern id={id} width="24" height="14" patternUnits="userSpaceOnUse">
+        <path d="M0 12h1V2h16v8h-8V6H5v6h19" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill={`url(#${id})`} />
+  </svg>
 }
