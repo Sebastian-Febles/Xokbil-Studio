@@ -48,6 +48,15 @@ export function formatAnimatedCount(target: number, progress: number): string {
   return Math.round(safeTarget * eased).toLocaleString('es-MX')
 }
 
+/** Valor intermedio de un número que cuenta de "from" a "to" con desaceleración (cúbica de salida). */
+export function animatedValue(from: number, to: number, progress: number): number {
+  const start = Number.isFinite(from) ? from : 0
+  const end = Number.isFinite(to) ? to : 0
+  if (!Number.isFinite(progress) || progress <= 0) return start
+  if (progress >= 1) return end
+  return start + (end - start) * (1 - (1 - progress) ** 3)
+}
+
 /** El botón de Google aparece únicamente cuando VITE_GOOGLE_AUTH está explícitamente en "true". */
 export function isGoogleAuthEnabled(env: { readonly VITE_GOOGLE_AUTH?: string } | undefined): boolean {
   return env?.VITE_GOOGLE_AUTH === 'true'

@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import { businessError, type DataProps } from '../../../../apis/errors'
 import { loadWorkshopReport, type WorkshopReport } from '../../../../apis/reports'
 import { downloadCsv, shiftIsoDate, todayMerida } from '../../lib/csvDownload'
 import { money } from '../../lib/format'
 import { EmptyState } from '../../ui/EmptyState'
 import { KpiCard } from '../../ui/KpiCard'
+import { useInView } from '../../ui/useInView'
 import { LoadingData } from '../../ui/LoadingData'
 import { PageHeader } from '../../ui/PageHeader'
 import { Greca, Icon } from '../../ui/visuals'
-import { WorkshopLogo } from '../../ui/WorkshopLogo'
+import { XokbilLockup } from '../../ui/XokbilEmblem'
 const wholeMoney = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })
 
 type PeriodPreset = 'today' | '7d' | 'month' | 'custom'
@@ -21,6 +22,8 @@ const stageLabels: Record<string, string> = {
   ready: 'Listo',
   delivered: 'Entregado',
 }
+
+const formatMoney = (value: number) => money.format(value)
 
 function shortDate(iso: string) {
   return iso.slice(5).replace('-', '/')
@@ -42,8 +45,9 @@ function VerticalBarChart({
   const plotHeight = plotBottom - plotTop
   const barSlot = (width - 40) / Math.max(1, items.length)
   const barWidth = Math.min(34, Math.max(12, barSlot * 0.62))
+  const { ref, visible } = useInView<HTMLDivElement>()
 
-  return <div className="chart-svg-wrap">
+  return <div ref={ref} className="chart-svg-wrap" data-visible={visible ? 'true' : undefined}>
     <svg className="chart-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
       <title>{title}</title>
       <line x1="20" y1={plotBottom} x2={width - 20} y2={plotBottom} stroke="var(--border)" strokeWidth="1" />
@@ -54,9 +58,9 @@ function VerticalBarChart({
         const x = 20 + index * barSlot + (barSlot - barWidth) / 2
         const y = plotBottom - barH
         const fill = item.colorVar ? `var(${item.colorVar})` : `var(${colorVar})`
-        return <g key={`${item.label}-${index}`}>
-          <rect x={x} y={y} width={barWidth} height={barH} rx="3" fill={fill} />
-          {item.value > 0 && <text x={x + barWidth / 2} y={Math.max(14, y - 5)} textAnchor="middle" fill="var(--text)" fontSize="11" fontWeight="600">
+        return <g key={`${item.label}-${index}`} style={{ '--i': index } as CSSProperties}>
+          <rect className="chart-bar" x={x} y={y} width={barWidth} height={barH} rx="3" fill={fill} />
+          {item.value > 0 && <text className="chart-value" x={x + barWidth / 2} y={Math.max(14, y - 5)} textAnchor="middle" fill="var(--text)" fontSize="11" fontWeight="600">
             {formatValue(item.value)}
           </text>}
           <text x={x + barWidth / 2} y={plotBottom + 18} textAnchor="middle" fill="var(--muted)" fontSize="11">
@@ -81,19 +85,20 @@ function HorizontalBarChart({
   const width = 420
   const labelW = 155
   const barArea = 195
+  const { ref, visible } = useInView<HTMLDivElement>()
 
-  return <div className="chart-svg-wrap">
+  return <div ref={ref} className="chart-svg-wrap" data-visible={visible ? 'true' : undefined}>
     <svg className="chart-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
       <title>{title}</title>
       {items.map((item, index) => {
         const y = 12 + index * rowH
         const barW = item.value > 0 ? Math.max(4, (item.value / max) * barArea) : 0
-        return <g key={item.label}>
+        return <g key={item.label} style={{ '--i': index } as CSSProperties}>
           <text x={labelW - 8} y={y + 18} textAnchor="end" fill="var(--text)" fontSize="12">
             {item.label.length > 22 ? `${item.label.slice(0, 21)}…` : item.label}
           </text>
-          <rect x={labelW} y={y + 6} width={barW} height="18" rx="3" fill={`var(${colorVar})`} />
-          <text x={labelW + barW + 8} y={y + 19} fill="var(--text)" fontSize="12" fontWeight="600">
+          <rect className="chart-bar-h" x={labelW} y={y + 6} width={barW} height="18" rx="3" fill={`var(${colorVar})`} />
+          <text className="chart-value" x={labelW + barW + 8} y={y + 19} fill="var(--text)" fontSize="12" fontWeight="600">
             {item.value}
           </text>
         </g>
@@ -199,7 +204,7 @@ export function ReportsPage({ client, workshop, workshopName }: DataProps & { wo
         <div className="sheet-banner">
           <Greca className="sheet-banner-greca" />
           <div className="quote-banner-brand">
-            <WorkshopLogo />
+            <XokbilLockup />
             <div>
               <h2 id="cutoff-title">Corte de caja · {workshopName}</h2>
               <p className="meta">Periodo del {report.from} al {report.to}</p>
@@ -232,12 +237,12 @@ export function ReportsPage({ client, workshop, workshopName }: DataProps & { wo
       </section>}
 
       <div className="kpi-grid-5" aria-label="Indicadores del periodo">
-        <KpiCard label="Ingresos" value={money.format(report.incomeCents / 100)} detail={`${report.from} a ${report.to}`} />
-        <KpiCard label="Ventas de mostrador" value={money.format(report.counterSalesCents / 100)} detail={`${report.counterSaleCount} venta(s)`} />
-        <KpiCard label="Ticket promedio" value={money.format(report.averageTicketCents / 100)} />
-        <KpiCard label="Compras y gastos" value={money.format((report.purchasesCents + report.expensesCents) / 100)}
+        <KpiCard label="Ingresos" icon="cash" index={0} value={report.incomeCents / 100} format={formatMoney} detail={`${report.from} a ${report.to}`} />
+        <KpiCard label="Ventas de mostrador" icon="cart" index={1} value={report.counterSalesCents / 100} format={formatMoney} detail={`${report.counterSaleCount} venta(s)`} />
+        <KpiCard label="Ticket promedio" icon="receipt" index={2} value={report.averageTicketCents / 100} format={formatMoney} />
+        <KpiCard label="Compras y gastos" icon="truck" index={3} value={(report.purchasesCents + report.expensesCents) / 100} format={formatMoney}
           detail={`Compras ${money.format(report.purchasesCents / 100)} · Gastos ${money.format(report.expensesCents / 100)}`} />
-        <KpiCard label="Utilidad aproximada" value={money.format(report.profitApproxCents / 100)} />
+        <KpiCard label="Utilidad aproximada" icon="chart" index={4} value={report.profitApproxCents / 100} format={formatMoney} />
       </div>
 
       <div className="report-charts-grid">

@@ -170,3 +170,15 @@ test('el paso de bordado valida zonas únicas, repeticiones y bloques por zona',
   assert.equal(Array.isArray((payload as { embroideries?: unknown[] }).embroideries), true)
   assert.equal((payload as { embroideries: unknown[] }).embroideries.length, 3)
 })
+
+test('activeStageBreakdown reparte los pedidos activos por etapa', async () => {
+  const { activeStageBreakdown } = await import('../src/domain/orders.ts')
+  const make = (stage: string) => ({ stage }) as never
+  const result = activeStageBreakdown([make('Pendiente'), make('Pendiente'), make('En bordado'), make('Entregado')])
+  assert.deepEqual(result.map((item) => item.stage), ['Pendiente', 'En corte', 'En bordado', 'En armado', 'Listo para entrega'])
+  assert.equal(result[0].count, 2)
+  assert.equal(result[0].share, 2 / 3)
+  assert.equal(result[2].share, 1 / 3)
+  assert.equal(result.reduce((sum, item) => sum + item.share, 0), 1)
+  assert.ok(activeStageBreakdown([]).every((item) => item.share === 0))
+})

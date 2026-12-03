@@ -286,6 +286,14 @@ export function isActiveOrder({ stage }: Order) {
   return stage !== 'Entregado' && stage !== 'Listo para entrega'
 }
 
+/** Pedidos activos por etapa, de Pendiente a Listo para entrega, con su proporción del total activo. */
+export function activeStageBreakdown(orders: Order[]): { stage: Stage; count: number; share: number }[] {
+  const active = stages.filter((stage) => stage !== 'Entregado')
+  const counts = active.map((stage) => orders.filter((order) => order.stage === stage).length)
+  const total = counts.reduce((sum, count) => sum + count, 0)
+  return active.map((stage, index) => ({ stage, count: counts[index], share: total > 0 ? counts[index] / total : 0 }))
+}
+
 export function stageCounts(orders: Order[]) {
   return {
     active: orders.filter(isActiveOrder).length,
