@@ -16,6 +16,14 @@ export async function signInWithEmail(client: SupabaseClient, email: string, pas
   return { errorCode: error?.code, failed: Boolean(error) }
 }
 
+export async function signInWithGoogle(client: SupabaseClient) {
+  const { error } = await client.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin },
+  })
+  return { ok: !error, errorCode: error?.code }
+}
+
 export async function signUpWithEmail(
   client: SupabaseClient,
   { fullName, email, password, redirectTo }: {
@@ -123,12 +131,12 @@ export async function completeAuthCallbackFromUrl(): Promise<AuthCallbackResult>
   const cleanUrl = `${window.location.pathname || '/'}#/`
   if (errorCode) {
     window.history.replaceState(null, '', cleanUrl)
-    return {
-      kind: 'error',
-      errorMessage: errorCode === 'otp_expired'
-        ? 'El enlace venció o ya se utilizó. Solicita un nuevo código.'
-        : 'No pudimos completar la verificación del enlace. Intenta con un código nuevo.',
-    }
+    const message = errorCode === 'otp_expired'
+      ? 'El enlace venció o ya se utilizó. Solicita un nuevo código.'
+      : errorCode === 'access_denied'
+        ? 'Se canceló el acceso o el enlace ya no está disponible. Intenta de nuevo.'
+        : 'No pudimos completar el acceso. Intenta de nuevo en un momento.'
+    return { kind: 'error', errorMessage: message }
   }
 
   try {
