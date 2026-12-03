@@ -1150,15 +1150,11 @@ main { max-width: 1440px; margin: 0 auto; padding: var(--space-6); }
   min-height: 76px;
   padding-block: 14px 12px;
 }
+/* El logo es un recorte de alto fijo con la imagen centrada: se escala por proporción, no con height: auto. */
 .landing-brand .workshop-logo {
-  width: clamp(130px, 32vw, 176px);
+  width: clamp(140px, 32vw, 184px);
   height: auto;
-  display: block;
-}
-.landing-brand .workshop-logo img {
-  display: block;
-  width: 100%;
-  height: auto;
+  aspect-ratio: 184 / 48;
 }
 .landing-header-actions {
   display: flex;
