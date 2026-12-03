@@ -8,9 +8,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "check:estructura": "node back/scripts/check-structure.mjs",
+    "build": "npm run check:estructura && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test front/tests/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2",
