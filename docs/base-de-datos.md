@@ -2,7 +2,7 @@
 
 La base de datos es PostgreSQL en Supabase. Guarda los clientes, los pedidos, los pagos, la producción, las fichas técnicas y el inventario del taller. Los permisos se aplican en la base de datos, no solo en la página: aunque alguien llame a la API directamente, recibe lo mismo que su rol puede ver.
 
-El esquema se crea con las migraciones de [`supabase/migrations/`](../supabase/migrations/) y se prueba con los archivos de [`tests/sql/`](../tests/sql/).
+El esquema se crea con las migraciones de [`back/supabase/migrations/`](../back/supabase/migrations/) y se prueba con los archivos de [`back/tests/sql/`](../back/tests/sql/).
 
 ## Diagrama entidad-relación
 
@@ -266,7 +266,7 @@ Los errores de negocio llegan en español y la página los muestra tal cual, por
 
 ## Pruebas de la base de datos
 
-Los archivos de `tests/sql/` se ejecutan en SQL Editor. Cada uno crea cuentas temporales con distintos roles, comprueba lo que pueden y no pueden hacer y termina con `rollback`, así que no deja datos.
+Los archivos de `back/tests/sql/` se ejecutan en SQL Editor. Cada uno crea cuentas temporales con distintos roles, comprueba lo que pueden y no pueden hacer y termina con `rollback`, así que no deja datos.
 
 | Archivo | Qué comprueba |
 | --- | --- |
