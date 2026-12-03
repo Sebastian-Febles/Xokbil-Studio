@@ -1,18 +1,19 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
+import { cancelWorkshopSale, loadCounterSales, paymentMethods, type CounterSaleRecord, type PaymentMethod } from '../../../../apis/sales'
+import { loadWorkshopSettings } from '../../../../apis/settings'
 import type { WorkshopRole } from '../../auth/WorkshopAccess'
 import { downloadCsv } from '../../lib/csvDownload'
 import { matchesSearch, money } from '../../lib/format'
-import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { DataToolbar } from '../../ui/DataToolbar'
 import { Drawer } from '../../ui/Drawer'
 import { EmptyState } from '../../ui/EmptyState'
+import { LoadingData } from '../../ui/LoadingData'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon } from '../../ui/visuals'
-import { loadWorkshopSettings } from '../preferences/settingsData'
 import { ReceiptTicket } from './ReceiptTicket'
-import { cancelWorkshopSale, loadCounterSales, paymentMethods, type CounterSaleRecord, type PaymentMethod } from './salesData'
 
 const dateTimeFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 const sortOptions = [

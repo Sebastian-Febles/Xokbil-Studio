@@ -11,7 +11,7 @@ import { EmptyState } from '../../ui/EmptyState'
 import { threadTone } from '../../ui/garmentShape'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon, StageTag } from '../../ui/visuals'
-import { threadLabel } from './orderData'
+import { threadLabel } from '../../../../apis/orders'
 
 const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 const day = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })

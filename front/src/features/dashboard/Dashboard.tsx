@@ -6,7 +6,15 @@ import { EmptyState } from '../../ui/EmptyState'
 import { KpiCard } from '../../ui/KpiCard'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon, StageTag } from '../../ui/visuals'
-import type { PendingTask } from './pendingTasks'
+
+export type PendingTask = {
+  id: string
+  label: string
+  count: number
+  countText?: string
+  to: string
+  tone?: 'warning' | 'error' | 'info'
+}
 
 const dateFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' })
 

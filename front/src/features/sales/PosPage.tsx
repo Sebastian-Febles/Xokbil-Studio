@@ -1,14 +1,15 @@
 import { useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { loadCustomers } from '../../../../apis/customers'
+import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
+import { loadFinishedGarments } from '../../../../apis/finishedGarments'
+import { registerWorkshopSale, type CounterSaleRecord, type SalePaymentInput } from '../../../../apis/sales'
+import { loadWorkshopSettings, type WorkshopSettings } from '../../../../apis/settings'
 import type { FinishedGarment } from '../../domain/finishedGarments'
 import type { Customer } from '../../domain/orders'
 import type { CartLine } from '../../domain/sales'
-import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
-import { loadCustomers } from '../customers/customerData'
-import { loadFinishedGarments } from '../inventory/finishedGarmentsData'
-import { loadWorkshopSettings, type WorkshopSettings } from '../preferences/settingsData'
+import { LoadingData } from '../../ui/LoadingData'
 import { Pos } from './Pos'
-import { registerWorkshopSale, type CounterSaleRecord, type SalePaymentInput } from './salesData'
 
 export function PosPage({ client, workshop, workshopName }: DataProps & { workshopName: string }) {
   const [params] = useSearchParams()

@@ -10,7 +10,7 @@ import { drawingNumber as measure, threadTone } from '../../ui/garmentShape'
 import { PageHeader } from '../../ui/PageHeader'
 import { Greca, Icon } from '../../ui/visuals'
 import { WorkshopLogo } from '../../ui/WorkshopLogo'
-import type { WorkshopSettings } from '../preferences/settingsData'
+import type { WorkshopSettings } from '../../../../apis/settings'
 import { EmbroideryZonesTable } from './Sales'
 
 const dateFormatter = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })

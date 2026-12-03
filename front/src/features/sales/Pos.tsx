@@ -9,10 +9,10 @@ import { Garment } from '../../ui/Garment'
 import { PageHeader } from '../../ui/PageHeader'
 import { StockBadge } from '../../ui/StockBadge'
 import { Icon } from '../../ui/visuals'
-import type { WorkshopSettings } from '../preferences/settingsData'
+import { paymentMethods, type CounterSaleRecord, type PaymentMethod, type SalePaymentInput } from '../../../../apis/sales'
+import type { WorkshopSettings } from '../../../../apis/settings'
 import { CameraScanner } from './CameraScanner'
 import { ReceiptTicket } from './ReceiptTicket'
-import { paymentMethods, type CounterSaleRecord, type PaymentMethod, type SalePaymentInput } from './salesData'
 
 type CartEntry = {
   item: FinishedGarment

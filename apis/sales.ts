@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { CartLine } from '../../domain/sales'
+import type { CartLine } from '../front/src/domain/sales'
 
 export const paymentMethods = ['Efectivo', 'Tarjeta', 'Transferencia'] as const
 export type PaymentMethod = typeof paymentMethods[number]

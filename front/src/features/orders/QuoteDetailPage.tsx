@@ -1,10 +1,11 @@
 import { useCallback } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
-import { loadDst } from '../inventory/embroideryStorage'
-import { loadInventory } from '../inventory/inventoryData'
-import { loadWorkshopSettings } from '../preferences/settingsData'
-import { cancelWorkshopQuote, loadQuotes } from './quoteData'
+import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
+import { loadInventory } from '../../../../apis/inventory'
+import { cancelWorkshopQuote, loadQuotes } from '../../../../apis/quotes'
+import { loadWorkshopSettings } from '../../../../apis/settings'
+import { loadDst } from '../../ui/DstPreview'
+import { LoadingData } from '../../ui/LoadingData'
 import { QuoteDetail } from './QuoteDetail'
 
 export function QuoteDetailPage({ client, workshop, workshopName }: DataProps & { workshopName?: string }) {

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import {
-  sortInventory, type AdjustmentReason, type InventoryAdjustment, type InventoryCatalog, type InventoryItem, type InventoryKind,
-} from '../../domain/inventory'
+import type {
+  AdjustmentReason, InventoryAdjustment, InventoryCatalog, InventoryFields, InventoryItem, InventoryKind,
+} from '../front/src/domain/inventory'
 
 export const inventoryTables = { fabrics: 'fabrics', threads: 'threads', embroideries: 'embroidery_designs' } as const
 export const stockColumns = { fabrics: 'stock_meters', threads: 'stock_spools' } as const
@@ -10,6 +10,10 @@ export type InventoryRow = {
   color_hex?: string | null
   reference_path?: string | null; dst_path?: string | null
   stitch_count?: number | null; color_blocks?: number | null; width_mm?: number | string | null; height_mm?: number | string | null
+}
+
+function sortByName<T extends { name: string }>(items: readonly T[]) {
+  return items.slice().sort((a, b) => a.name.localeCompare(b.name, 'es-MX'))
 }
 
 export function inventoryColumns(kind: InventoryKind) {
@@ -32,7 +36,7 @@ async function loadInventoryKind(client: SupabaseClient, workshop: string, kind:
   const { data, error } = await client.from(inventoryTables[kind]).select(inventoryColumns(kind))
     .eq('workshop_id', workshop).order('name').abortSignal(signal)
   if (error) throw error
-  return sortInventory((data as unknown as InventoryRow[]).map((row) => toInventoryItem(kind, row)))
+  return sortByName((data as unknown as InventoryRow[]).map((row) => toInventoryItem(kind, row)))
 }
 
 export async function loadInventory(client: SupabaseClient, workshop: string, signal: AbortSignal): Promise<InventoryCatalog> {
@@ -43,6 +47,37 @@ export async function loadInventory(client: SupabaseClient, workshop: string, si
 
 export type StockKind = Exclude<InventoryKind, 'embroideries'>
 export type StockCorrection = { name: string; stock: number; reason?: AdjustmentReason; note?: string }
+
+/** Da de alta una tela, un hilo o un bordado con id estable para reintentos seguros. */
+export async function insertInventoryItem(
+  client: SupabaseClient, workshop: string, kind: InventoryKind, id: string, fields: InventoryFields,
+): Promise<{ item: InventoryItem } | { status: 'forbidden' | 'duplicate-code' }> {
+  const row: Record<string, unknown> = { workshop_id: workshop, id, code: fields.code, name: fields.name }
+  if (kind !== 'embroideries') row[stockColumns[kind]] = fields.stock ?? 0
+  const { data: saved, error } = await client.from(inventoryTables[kind]).insert(row).select(inventoryColumns(kind)).single()
+  if (error?.code === '42501') return { status: 'forbidden' }
+  if (error?.code === '23505') {
+    const existing = await findInventoryItem(client, workshop, kind, id)
+    if (!existing) return { status: 'duplicate-code' }
+    return { item: existing }
+  }
+  if (error) throw error
+  return { item: toInventoryItem(kind, saved as unknown as InventoryRow) }
+}
+
+/** Actualiza el nombre de un bordado validando el nombre esperado para evitar sobrescrituras. */
+export async function updateEmbroideryName(
+  client: SupabaseClient, workshop: string, expected: InventoryItem, nextName: string,
+): Promise<{ item: InventoryItem } | { status: 'forbidden' | 'not-found' | 'conflict'; current?: InventoryItem }> {
+  const { data: rows, error } = await client.from(inventoryTables.embroideries).update({ name: nextName })
+    .eq('workshop_id', workshop).eq('id', expected.id).eq('name', expected.name).select(inventoryColumns('embroideries'))
+  if (error?.code === '42501') return { status: 'forbidden' }
+  if (error) throw error
+  if (rows.length) return { item: toInventoryItem('embroideries', rows[0] as unknown as InventoryRow) }
+  const current = await findInventoryItem(client, workshop, 'embroideries', expected.id)
+  if (!current) return { status: 'not-found' }
+  return { status: 'conflict', current }
+}
 
 /** Corrige nombre y existencia con `correct_workshop_stock`, que anota el cambio en el registro con motivo y autor. */
 export async function correctStock(client: SupabaseClient, workshop: string, kind: StockKind, expected: InventoryItem,
@@ -131,4 +166,30 @@ export async function findInventoryItem(client: SupabaseClient, workshop: string
     .eq('workshop_id', workshop).eq('id', id).maybeSingle()
   if (error) throw error
   return data ? toInventoryItem(kind, data as unknown as InventoryRow) : undefined
+}
+
+/** Consulta los metadatos vigentes del diseño y del hilo para mostrar la ficha técnica. */
+export async function loadSheetEmbroideryCatalogMeta(
+  client: SupabaseClient, workshop: string, designId: string, threadId?: string,
+): Promise<{
+  design: { code: string; referencePath?: string; dstPath?: string } | null
+  threadCode?: string
+}> {
+  const [designResult, threadResult] = await Promise.all([
+    client.from('embroidery_designs').select('code,reference_path,dst_path')
+      .eq('workshop_id', workshop).eq('id', designId).maybeSingle(),
+    threadId
+      ? client.from('threads').select('code').eq('workshop_id', workshop).eq('id', threadId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ])
+  const designRow = designResult.error ? null : designResult.data
+  const threadCode = threadResult.error ? undefined : threadResult.data?.code
+  return {
+    design: designRow ? {
+      code: designRow.code,
+      referencePath: designRow.reference_path ?? undefined,
+      dstPath: designRow.dst_path ?? undefined,
+    } : null,
+    threadCode,
+  }
 }

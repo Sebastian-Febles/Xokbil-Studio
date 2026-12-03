@@ -1,17 +1,14 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  loadUserMemberships, roleLabels, signInWithEmail, signOutLocal, subscribeAuthState,
+  type Membership, type WorkshopRole,
+} from '../../../apis/auth'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { Greca } from '../ui/visuals'
 import { WorkshopLogo } from '../ui/WorkshopLogo'
 
-export const roleLabels = {
-  admin: 'Administración',
-  counter: 'Mostrador',
-  production: 'Producción',
-} as const
-
-export type WorkshopRole = keyof typeof roleLabels
-export type Membership = { id: string; name: string; role: WorkshopRole }
+export { roleLabels, type Membership, type WorkshopRole }
 
 type AccessProps = {
   client: SupabaseClient
@@ -46,11 +43,11 @@ function Login({ client }: { client: SupabaseClient }) {
     setPending(true)
     setError('')
     try {
-      const { error: failure } = await client.auth.signInWithPassword({ email, password })
-      if (failure) {
-        const message = failure.code === 'invalid_credentials'
+      const result = await signInWithEmail(client, email, password)
+      if (result.failed) {
+        const message = result.errorCode === 'invalid_credentials'
           ? 'El correo o la contraseña son incorrectos.'
-          : failure.code === 'email_not_confirmed'
+          : result.errorCode === 'email_not_confirmed'
             ? 'Confirma tu correo antes de iniciar sesión.'
             : 'No pudimos iniciar sesión. Intenta de nuevo en un momento.'
         setError(message)
@@ -90,13 +87,8 @@ function MemberAccess({ client, userId, render }: { client: SupabaseClient; user
     const pending = new AbortController()
     async function loadMemberships() {
       try {
-        const { data, error } = await client.from('workshop_members')
-          .select('role, workshop:workshops!inner(id,name)').eq('user_id', userId).abortSignal(pending.signal)
-        if (pending.signal.aborted) return
-        if (error || !data) throw error
-        const rows = data as unknown as { role: string; workshop: { id: string; name: string } }[]
-        setMemberships(rows.flatMap(({ role, workshop }) =>
-          Object.hasOwn(roleLabels, role) && workshop ? [{ ...workshop, role: role as WorkshopRole }] : []))
+        const loaded = await loadUserMemberships(client, userId, pending.signal)
+        if (!pending.signal.aborted) setMemberships(loaded)
       } catch {
         if (!pending.signal.aborted) setLoadError(true)
       }
@@ -110,8 +102,7 @@ function MemberAccess({ client, userId, render }: { client: SupabaseClient; user
     setLeaving(true)
     setSignOutError('')
     try {
-      const { error } = await client.auth.signOut({ scope: 'local' })
-      if (error) throw error
+      await signOutLocal(client)
     } catch {
       setSignOutError('No se pudo cerrar la sesión. Intenta de nuevo.')
     } finally {
@@ -153,12 +144,7 @@ function MemberAccess({ client, userId, render }: { client: SupabaseClient; user
 
 export function WorkshopAccess({ client, children }: AccessProps) {
   const [userId, setUserId] = useState<string | null>()
-  useEffect(() => {
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
-      setUserId(session?.user.id ?? null)
-    })
-    return () => subscription.unsubscribe()
-  }, [client])
+  useEffect(() => subscribeAuthState(client, setUserId), [client])
 
   if (userId === undefined) return <AccessScreen title="Abriendo Xokbil Studio"><p role="status">Comprobando la sesión…</p></AccessScreen>
   if (!userId) return <Login client={client} />

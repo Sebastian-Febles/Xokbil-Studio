@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import { businessError, type DataProps } from '../../../../apis/errors'
+import { loadWorkshopReport, type WorkshopReport } from '../../../../apis/reports'
 import { downloadCsv, shiftIsoDate, todayMerida } from '../../lib/csvDownload'
 import { money } from '../../lib/format'
-import { businessError, LoadingData, type DataProps } from '../../lib/workshopData'
 import { EmptyState } from '../../ui/EmptyState'
 import { KpiCard } from '../../ui/KpiCard'
+import { LoadingData } from '../../ui/LoadingData'
 import { PageHeader } from '../../ui/PageHeader'
 import { Greca, Icon } from '../../ui/visuals'
 import { WorkshopLogo } from '../../ui/WorkshopLogo'
-import { loadWorkshopReport, type WorkshopReport } from './reportsData'
 const wholeMoney = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })
 
 type PeriodPreset = 'today' | '7d' | 'month' | 'custom'

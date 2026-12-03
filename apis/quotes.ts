@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { PriceLine, PriceList, QuoteRecord, StoredQuoteStatus } from '../../domain/quotes'
-import { toDraft } from './orderData'
+import type { PriceLine, PriceList, QuoteRecord, StoredQuoteStatus } from '../front/src/domain/quotes'
+import { toDraft } from './orders'
 
 type QuoteRow = {
   id: string

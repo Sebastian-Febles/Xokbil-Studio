@@ -1,17 +1,18 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { roleLabels, type WorkshopRole } from '../../auth/WorkshopAccess'
-import type { PriceList } from '../../domain/quotes'
-import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
-import { DataTable, type DataTableColumn } from '../../ui/DataTable'
-import { EmptyState } from '../../ui/EmptyState'
-import { PageHeader } from '../../ui/PageHeader'
-import { PriceListPanel } from '../inventory/PriceListPanel'
-import { loadPriceList, savePriceList } from '../orders/quoteData'
+import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
+import { loadPriceList, savePriceList } from '../../../../apis/quotes'
 import {
   loadWorkshopSettings, loadWorkshopTeam, saveWorkshopSettings,
   type TeamMember, type WorkshopSettings,
-} from './settingsData'
+} from '../../../../apis/settings'
+import { roleLabels, type WorkshopRole } from '../../auth/WorkshopAccess'
+import type { PriceList } from '../../domain/quotes'
+import { DataTable, type DataTableColumn } from '../../ui/DataTable'
+import { EmptyState } from '../../ui/EmptyState'
+import { LoadingData } from '../../ui/LoadingData'
+import { PageHeader } from '../../ui/PageHeader'
+import { PriceListPanel } from '../inventory/PriceListPanel'
 
 const dateFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })
 type PrefTab = 'taller' | 'precios' | 'equipo'

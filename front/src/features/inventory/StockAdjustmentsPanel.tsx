@@ -5,7 +5,7 @@ import { matchesSearch } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { DataToolbar } from '../../ui/DataToolbar'
 import { EmptyState } from '../../ui/EmptyState'
-import type { WorkshopAdjustmentEntry } from './inventoryData'
+import type { WorkshopAdjustmentEntry } from '../../../../apis/inventory'
 
 const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 const meters = new Intl.NumberFormat('es-MX', { style: 'unit', unit: 'meter', maximumFractionDigits: 3 })

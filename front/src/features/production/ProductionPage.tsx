@@ -1,6 +1,7 @@
-import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
+import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
+import { loadProduction, moveProductionOrder } from '../../../../apis/orders'
 import type { Order } from '../../domain/orders'
-import { loadProduction, moveProductionOrder } from '../orders/orderData'
+import { LoadingData } from '../../ui/LoadingData'
 import { Production } from './Production'
 
 export function ProductionPage({ client, workshop, canSell }: DataProps & { canSell: boolean }) {

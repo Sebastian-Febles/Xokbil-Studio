@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { PaymentMethod } from '../sales/salesData'
+import type { PaymentMethod } from './sales'
 
 export const expenseCategories = [
   'Renta', 'Luz y agua', 'Sueldos', 'Transporte', 'Mantenimiento', 'Insumos', 'Otro',

@@ -1,20 +1,21 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
+import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
+import {
+  deleteWorkshopExpense, expenseCategories, loadExpenses, recordWorkshopExpense,
+  type ExpenseCategory, type ExpenseRecord,
+} from '../../../../apis/purchases'
+import { paymentMethods, type PaymentMethod } from '../../../../apis/sales'
 import { parseCents } from '../../domain/orders'
 import { downloadCsv, todayMerida } from '../../lib/csvDownload'
 import { matchesSearch, money } from '../../lib/format'
-import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { DataToolbar } from '../../ui/DataToolbar'
 import { Drawer } from '../../ui/Drawer'
 import { EmptyState } from '../../ui/EmptyState'
 import { KpiCard } from '../../ui/KpiCard'
+import { LoadingData } from '../../ui/LoadingData'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon } from '../../ui/visuals'
-import { paymentMethods, type PaymentMethod } from '../sales/salesData'
-import {
-  deleteWorkshopExpense, expenseCategories, loadExpenses, recordWorkshopExpense,
-  type ExpenseCategory, type ExpenseRecord,
-} from './purchasesData'
 
 const dayFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' })
 const sortOptions = [

@@ -1,5 +1,37 @@
 import { useEffect, useMemo, useState } from 'react'
-import { dstSvg, formatDstSize, type DstDesign } from '../domain/dst'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { createDstDownloadUrl, downloadDstBytes } from '../../../apis/embroideryStorage'
+import { dstSvg, formatDstSize, parseDst, type DstDesign } from '../domain/dst'
+import { dstDownloadName } from '../domain/embroideryFiles'
+
+const decodedDesigns = new Map<string, Promise<DstDesign>>()
+
+/** Descarga y decodifica el DST guardado en `path`, reutilizando el resultado en memoria. */
+export function loadDst(client: SupabaseClient, path: string): Promise<DstDesign> {
+  let pending = decodedDesigns.get(path)
+  if (!pending) {
+    pending = downloadDstBytes(client, path).then((bytes) => {
+      const parsed = parseDst(bytes)
+      if ('message' in parsed) throw new Error(parsed.message)
+      return parsed
+    })
+    pending.catch(() => decodedDesigns.delete(path))
+    decodedDesigns.set(path, pending)
+  }
+  return pending
+}
+
+/** Almacena en caché un DST ya decodificado al subirlo para no descargarlo de inmediato. */
+export function cacheDecodedDst(path: string, design: DstDesign) {
+  decodedDesigns.set(path, Promise.resolve(design))
+}
+
+/** Inicia la descarga del .DST con la clave del bordado como nombre de archivo. */
+export async function downloadDst(client: SupabaseClient, design: { code: string; dstPath?: string }) {
+  if (!design.dstPath) return
+  const signedUrl = await createDstDownloadUrl(client, design.dstPath, dstDownloadName(design.code))
+  window.location.assign(signedUrl)
+}
 
 /** Colores de muestra para distinguir bloques cuando aún no se eligen los hilos. */
 export const blockPalette = ['#2f5f8f', '#b13b33', '#3c7a4f', '#c49b3d', '#6e4f90', '#cf7a93', '#30494d', '#a86a2c']

@@ -2,11 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Link, Route, Routes } from 'react-router-dom'
 import { AccessScreen, roleLabels, WorkshopAccess, type Membership } from '../auth/WorkshopAccess'
-import { loadSupabaseClient } from '../lib/supabase'
-import { LoadingData } from '../lib/workshopData'
+import { loadSupabaseClient } from '../../../apis/supabaseClient'
+import { LoadingData } from '../ui/LoadingData'
 import { AccountPage } from '../features/account/AccountPage'
-import { DashboardPage } from '../features/dashboard/DashboardPage'
-import { loadPendingSummary } from '../features/dashboard/pendingTasks'
+import { DashboardPage, loadPendingSummary } from '../features/dashboard/DashboardPage'
 import { canOpen, Notice, WorkshopShell } from './WorkshopShell'
 
 const CustomersPage = lazy(() => import('../features/customers/CustomersPage').then((m) => ({ default: m.CustomersPage })))

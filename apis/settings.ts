@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { WorkshopRole } from '../../auth/WorkshopAccess'
+import type { WorkshopRole } from './auth'
 
 export type WorkshopSettings = {
   address: string

@@ -1,4 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Order } from '../front/src/domain/orders'
+import type { WorkshopRole } from './auth'
+import { loadProduction, loadSales } from './orders'
+import { loadWorkshopSettings, type WorkshopSettings } from './settings'
 
 export type DailyIncomePoint = {
   date: string
@@ -88,5 +92,105 @@ export async function loadWorkshopReport(
       daysOver30: Number(raw.receivables?.daysOver30 ?? 0),
       totalCents: Number(raw.receivables?.totalCents ?? 0),
     },
+  }
+}
+
+export type DashboardSnapshot = {
+  orders: Order[]
+  settings: WorkshopSettings
+  openQuoteRows: { status: string; valid_until: string }[]
+  finishedRows: { stock: number }[]
+  fabricsRows: { stock_meters: number | string; color_hex: string | null }[]
+  threadsRows: { stock_spools: number; color_hex: string | null }[]
+  hasPriceList: boolean
+  completedSalesTodayRows: { total_cents: number; created_at: string }[]
+  monthExpensesCount: number
+}
+
+/** Carga en paralelo el resumen operativo de Inicio respetando las políticas de cada rol. */
+export async function loadDashboardSnapshot(
+  client: SupabaseClient,
+  workshopId: string,
+  role: WorkshopRole,
+  todayIso: string,
+  monthStartIso: string,
+  signal: AbortSignal,
+): Promise<DashboardSnapshot> {
+  const canSell = role === 'admin' || role === 'counter'
+  const isAdmin = role === 'admin'
+
+  const [orders, settings, openQuoteRows, finishedRows, fabricsRows, threadsRows, hasPriceList, completedSalesTodayRows, monthExpensesCount] = await Promise.all([
+    (canSell ? loadSales : loadProduction)(client, workshopId, signal),
+    loadWorkshopSettings(client, workshopId, signal),
+    canSell
+      ? (async () => {
+        try {
+          const { data, error } = await client.from('quotes').select('status,valid_until')
+            .eq('workshop_id', workshopId).eq('status', 'open').abortSignal(signal)
+          return error || !data ? [] : (data as { status: string; valid_until: string }[])
+        } catch { return [] }
+      })()
+      : Promise.resolve([]),
+    (async () => {
+      try {
+        const { data, error } = await client.from('finished_garments').select('stock')
+          .eq('workshop_id', workshopId).abortSignal(signal)
+        return error || !data ? [] : (data as { stock: number }[])
+      } catch { return [] }
+    })(),
+    (async () => {
+      try {
+        const { data, error } = await client.from('fabrics').select('stock_meters,color_hex')
+          .eq('workshop_id', workshopId).abortSignal(signal)
+        return error || !data ? [] : (data as { stock_meters: number | string; color_hex: string | null }[])
+      } catch { return [] }
+    })(),
+    (async () => {
+      try {
+        const { data, error } = await client.from('threads').select('stock_spools,color_hex')
+          .eq('workshop_id', workshopId).abortSignal(signal)
+        return error || !data ? [] : (data as { stock_spools: number; color_hex: string | null }[])
+      } catch { return [] }
+    })(),
+    isAdmin
+      ? (async () => {
+        try {
+          const { data, error } = await client.from('price_lists').select('workshop_id')
+            .eq('workshop_id', workshopId).abortSignal(signal).maybeSingle()
+          return !error && Boolean(data)
+        } catch { return true }
+      })()
+      : Promise.resolve(true),
+    canSell
+      ? (async () => {
+        try {
+          const { data, error } = await client.from('counter_sales').select('total_cents,created_at,status')
+            .eq('workshop_id', workshopId).eq('status', 'completed')
+            .gte('created_at', `${todayIso}T00:00:00-06:00`).abortSignal(signal)
+          return error || !data ? [] : (data as { total_cents: number; created_at: string }[])
+        } catch { return [] }
+      })()
+      : Promise.resolve([]),
+    isAdmin
+      ? (async () => {
+        try {
+          const { data, error } = await client.from('expenses').select('id')
+            .eq('workshop_id', workshopId).gte('spent_on', monthStartIso).limit(1).abortSignal(signal)
+          return error || !data ? -1 : data.length
+        } catch { return -1 }
+      })()
+      : Promise.resolve(-1),
+  ])
+
+  return {
+    orders,
+    settings,
+    openQuoteRows,
+    finishedRows,
+    fabricsRows,
+    threadsRows,
+    hasPriceList,
+    completedSalesTodayRows,
+    monthExpensesCount,
   }
 }

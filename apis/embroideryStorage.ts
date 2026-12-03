@@ -1,47 +1,45 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import {
-  checkEmbroideryFile, dstDownloadName, embroideryBucket, embroideryColumns, embroideryFilePath,
-  type EmbroideryFileKind,
-} from '../../domain/embroideryFiles'
-import { parseDst, type DstDesign } from '../../domain/dst'
-import type { InventoryItem } from '../../domain/inventory'
-import { inventoryColumns, toInventoryItem, type InventoryRow } from './inventoryData'
+import type { EmbroideryFileKind } from '../front/src/domain/embroideryFiles'
+import type { InventoryItem } from '../front/src/domain/inventory'
+import { inventoryColumns, toInventoryItem, type InventoryRow } from './inventory'
 
 // Las URL firmadas duran una hora; la página las vuelve a pedir al recargar los datos.
 const imageSeconds = 60 * 60
 const downloadSeconds = 5 * 60
+const embroideryBucket = 'embroidery'
 
 export type UploadResult = { item: InventoryItem } | { message: string }
 
+export type EmbroideryUploadMeta = {
+  path: string
+  contentType: string
+  column: 'reference_path' | 'dst_path'
+  dstMeta?: { stitches: number; blocks: number; widthMm: number; heightMm: number }
+}
+
 const permissionMessage = 'Tu cuenta no tiene permiso para cargar archivos de bordado en este taller.'
 
-/** Sube la imagen o el .DST, registra la ruta en el bordado y borra el archivo anterior si cambió de nombre. */
-export async function uploadEmbroideryFile(client: SupabaseClient, workshop: string, item: InventoryItem,
-  kind: EmbroideryFileKind, file: File): Promise<UploadResult> {
-  const checked = checkEmbroideryFile(kind, file)
-  if ('message' in checked) return checked
-  // El DST se decodifica antes de subirlo: así se rechaza un archivo dañado y se guardan sus bloques de color.
-  let design: DstDesign | undefined
-  if (kind === 'dst') {
-    const parsed = parseDst(new Uint8Array(await file.arrayBuffer()))
-    if ('message' in parsed) return { message: `${parsed.message} Revisa que lo hayas exportado en formato Tajima.` }
-    design = parsed
-  }
-  const path = embroideryFilePath(workshop, item.id, kind, checked.extension)
+/** Sube un archivo previamente validado, registra su ruta en el bordado y borra el anterior si cambió. */
+export async function uploadEmbroideryFile(
+  client: SupabaseClient, workshop: string, item: InventoryItem,
+  kind: EmbroideryFileKind, file: File, meta: EmbroideryUploadMeta,
+): Promise<UploadResult> {
   const upload = await client.storage.from(embroideryBucket)
-    .upload(path, file, { upsert: true, contentType: checked.contentType, cacheControl: '60' })
+    .upload(meta.path, file, { upsert: true, contentType: meta.contentType, cacheControl: '60' })
   if (upload.error) {
     const status = Number((upload.error as { statusCode?: string | number }).statusCode)
     if (status === 403 || /row-level security|unauthorized/i.test(upload.error.message)) return { message: permissionMessage }
     throw upload.error
   }
-  const changes: Record<string, unknown> = { [embroideryColumns[kind]]: path }
-  if (design) {
+  const changes: Record<string, unknown> = { [meta.column]: meta.path }
+  if (meta.dstMeta) {
     Object.assign(changes, {
-      stitch_count: design.stitches, color_blocks: design.blocks.length,
-      width_mm: Math.round(design.widthMm * 10) / 10, height_mm: Math.round(design.heightMm * 10) / 10,
+      stitch_count: meta.dstMeta.stitches,
+      color_blocks: meta.dstMeta.blocks,
+      width_mm: Math.round(meta.dstMeta.widthMm * 10) / 10,
+      height_mm: Math.round(meta.dstMeta.heightMm * 10) / 10,
     })
-    designs.set(path, Promise.resolve(design))
+    dstBytesCache.delete(meta.path)
   }
   const { data, error } = await client.from('embroidery_designs').update(changes)
     .eq('workshop_id', workshop).eq('id', item.id).select(inventoryColumns('embroideries'))
@@ -49,7 +47,7 @@ export async function uploadEmbroideryFile(client: SupabaseClient, workshop: str
   if (error) throw error
   if (!data.length) return { message: permissionMessage }
   const previous = kind === 'dst' ? item.dstPath : item.referencePath
-  if (previous && previous !== path) await client.storage.from(embroideryBucket).remove([previous])
+  if (previous && previous !== meta.path) await client.storage.from(embroideryBucket).remove([previous])
   return { item: toInventoryItem('embroideries', data[0] as unknown as InventoryRow) }
 }
 
@@ -62,30 +60,27 @@ export async function signEmbroideryImages(client: SupabaseClient, paths: string
   return Object.fromEntries(data.flatMap((entry) => entry.signedUrl && entry.path ? [[entry.path, entry.signedUrl]] : []))
 }
 
-// DST decodificados por ruta, para no descargarlos de nuevo al cambiar de pantalla.
-const designs = new Map<string, Promise<DstDesign>>()
+// Bytes .DST descargados por ruta, para no bajar el mismo archivo al cambiar de pantalla.
+const dstBytesCache = new Map<string, Promise<Uint8Array>>()
 
-/** Descarga y decodifica el DST guardado en `path`. */
-export function loadDst(client: SupabaseClient, path: string) {
-  let pending = designs.get(path)
+/** Descarga los bytes del archivo .DST guardado en `path`. */
+export function downloadDstBytes(client: SupabaseClient, path: string): Promise<Uint8Array> {
+  let pending = dstBytesCache.get(path)
   if (!pending) {
     pending = client.storage.from(embroideryBucket).download(path).then(async ({ data, error }) => {
       if (error || !data) throw error ?? new Error('Archivo no disponible')
-      const parsed = parseDst(new Uint8Array(await data.arrayBuffer()))
-      if ('message' in parsed) throw new Error(parsed.message)
-      return parsed
+      return new Uint8Array(await data.arrayBuffer())
     })
-    pending.catch(() => designs.delete(path))
-    designs.set(path, pending)
+    pending.catch(() => dstBytesCache.delete(path))
+    dstBytesCache.set(path, pending)
   }
   return pending
 }
 
-/** Inicia la descarga del .DST con la clave del bordado como nombre de archivo. */
-export async function downloadDst(client: SupabaseClient, design: { code: string; dstPath?: string }) {
-  if (!design.dstPath) return
+/** Obtiene una URL firmada para descargar el .DST con el nombre de archivo indicado. */
+export async function createDstDownloadUrl(client: SupabaseClient, dstPath: string, filename: string): Promise<string> {
   const { data, error } = await client.storage.from(embroideryBucket)
-    .createSignedUrl(design.dstPath, downloadSeconds, { download: dstDownloadName(design.code) })
+    .createSignedUrl(dstPath, downloadSeconds, { download: filename })
   if (error) throw error
-  window.location.assign(data.signedUrl)
+  return data.signedUrl
 }

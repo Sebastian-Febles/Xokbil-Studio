@@ -4,7 +4,7 @@ import {
   blankDraft, blockThreads, draftEmbroideries, groupWidth, setBlockThread, parseCents, quoteOrder, stageCounts, validateStep,
   type Draft, type Order, type OrderCatalog,
 } from '../src/domain/orders.ts'
-import { orderConfirmation, threadLabel, toDraft } from '../src/features/orders/orderData.ts'
+import { orderConfirmation, threadLabel, toDraft } from '../../apis/orders.ts'
 
 const catalog: OrderCatalog = {
   fabrics: [{ id: 'fabric-1', name: 'Lino flamé', meters: 12 }],

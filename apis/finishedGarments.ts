@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   FinishedGarment, FinishedMovement, FinishedMovementKind, ParsedFinishedGarment, ParsedFinishedMovement,
-} from '../../domain/finishedGarments'
+} from '../front/src/domain/finishedGarments'
 
 type FinishedRow = {
   id: string

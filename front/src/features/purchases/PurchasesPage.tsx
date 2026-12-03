@@ -1,20 +1,21 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
+import { loadInventory } from '../../../../apis/inventory'
+import {
+  loadPurchases, loadSuppliers, registerWorkshopPurchase,
+  type PurchaseLineInput, type PurchaseRecord,
+} from '../../../../apis/purchases'
 import { parseCents } from '../../domain/orders'
 import { downloadCsv } from '../../lib/csvDownload'
 import { matchesSearch, money } from '../../lib/format'
-import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { DataToolbar } from '../../ui/DataToolbar'
 import { Drawer } from '../../ui/Drawer'
 import { EmptyState } from '../../ui/EmptyState'
+import { LoadingData } from '../../ui/LoadingData'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon } from '../../ui/visuals'
-import { loadInventory } from '../inventory/inventoryData'
-import {
-  loadPurchases, loadSuppliers, registerWorkshopPurchase,
-  type PurchaseLineInput, type PurchaseRecord,
-} from './purchasesData'
 
 const dateTimeFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 const metersFmt = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 3 })

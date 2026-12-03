@@ -1,17 +1,46 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import {
-  blankDraft, blockThreads, embroideryZones, parseCents, placements, pockets,
-  type Draft, type DraftEmbroidery, type EmbroideryZone, type Order, type Payment, type Sheet, type SheetEmbroideryItem, type Stage,
-} from '../../domain/orders.ts'
+import type {
+  Draft, DraftEmbroidery, EmbroideryZone, Order, Payment, Sheet, SheetEmbroideryItem, Stage,
+} from '../front/src/domain/orders.ts'
 
 const stageNames: Record<string, Stage> = {
   pending: 'Pendiente', cutting: 'En corte', embroidery: 'En bordado',
   assembly: 'En armado', ready: 'Listo para entrega', delivered: 'Entregado',
 }
+const pockets = ['Sin bolsas', 'Dos bolsas', 'Cuatro bolsas'] as const
+const placements = ['Pecho izquierdo', 'Pecho derecho', 'Espalda'] as const
+const embroideryZones: readonly EmbroideryZone[] = [
+  'front-left-strip', 'front-right-strip', 'chest-left', 'chest-right',
+  'collar', 'cuffs', 'pockets', 'back-yoke', 'back-center',
+]
 const pocketCounts = [0, 2, 4]
 const placementCodes = ['front-left', 'front-right', 'back']
+const defaultDraft = {
+  garment: 'Guayabera tradicional',
+  size: '40',
+  quantity: '1',
+  collar: 'Camisero',
+  sleeve: 'Larga',
+  pockets: 'Cuatro bolsas',
+  pleatWidth: '0.3',
+  pleatGap: '0.3',
+  placement: 'Pecho izquierdo',
+} as const
+
 type Config = Record<string, unknown>
 type SnapshotBlock = { block?: unknown; threadId?: unknown; threadName?: unknown; threadCode?: unknown; name?: unknown; code?: unknown }
+
+function parseAmountCents(value: string) {
+  const match = /^\s*(\d+)(?:\.(\d{1,2}))?\s*$/.exec(value)
+  if (!match) return undefined
+  const whole = Number(match[1])
+  const cents = whole * 100 + Number((match[2] ?? '').padEnd(2, '0'))
+  return Number.isSafeInteger(cents) ? cents : undefined
+}
+
+function extraBlockThreads(draft: Pick<Draft, 'blockThreadIds'>) {
+  return draft.blockThreadIds ? draft.blockThreadIds.split(',') : []
+}
 
 function snapshotBlocks(config: Config): SnapshotBlock[] {
   return Array.isArray(config.threadBlocks) ? config.threadBlocks.filter((item) => item && typeof item === 'object') : []
@@ -85,22 +114,30 @@ type SaleRow = {
   sheets: SheetRow[]
 }
 
+export type GarmentTemplateRow = {
+  name: string
+  configuration: Config
+  fabric_id: string | null
+  embroidery_design_id: string | null
+  thread_id: string | null
+}
+
 export function toDraft(config: Config): Draft {
   const embroideries = configDraftEmbroideries(config)
   return {
-    garment: String(config.garment ?? blankDraft.garment),
-    size: String(config.size ?? blankDraft.size),
-    quantity: String(config.quantity ?? blankDraft.quantity),
+    garment: String(config.garment ?? defaultDraft.garment),
+    size: String(config.size ?? defaultDraft.size),
+    quantity: String(config.quantity ?? defaultDraft.quantity),
     fabricId: String(config.fabricId ?? ''),
-    collar: String(config.collar ?? blankDraft.collar),
-    sleeve: String(config.sleeve ?? blankDraft.sleeve),
-    pockets: pockets[pocketCounts.indexOf(Number(config.pockets))] ?? blankDraft.pockets,
+    collar: String(config.collar ?? defaultDraft.collar),
+    sleeve: String(config.sleeve ?? defaultDraft.sleeve),
+    pockets: pockets[pocketCounts.indexOf(Number(config.pockets))] ?? defaultDraft.pockets,
     frontPleats: String(config.frontPleats ?? 0),
     backPleats: String(config.backPleats ?? 0),
-    pleatWidth: String(config.pleatWidthCm ?? blankDraft.pleatWidth),
-    pleatGap: String(config.pleatGapCm ?? blankDraft.pleatGap),
+    pleatWidth: String(config.pleatWidthCm ?? defaultDraft.pleatWidth),
+    pleatGap: String(config.pleatGapCm ?? defaultDraft.pleatGap),
     designId: String(config.designId ?? ''),
-    placement: placements[placementCodes.indexOf(String(config.placement ?? config.embroideryPlacement))] ?? blankDraft.placement,
+    placement: placements[placementCodes.indexOf(String(config.placement ?? config.embroideryPlacement))] ?? defaultDraft.placement,
     threadId: String(config.threadId ?? ''),
     blockThreadIds: snapshotBlocks(config).slice(1).map(({ threadId }) => String(threadId ?? '')).join(','),
     ...(embroideries !== undefined ? { embroideries } : {}),
@@ -134,13 +171,13 @@ export function garmentPayload(draft: Draft) {
       })),
     }
   }
+  const extra = extraBlockThreads(draft)
   return {
     ...base,
     designId: draft.designId || null,
     threadId: draft.designId ? draft.threadId : null,
     placement: draft.designId ? placementCodes[placements.indexOf(draft.placement as (typeof placements)[number])] : null,
-    // Un hilo por bloque de color, solo si el diseño tiene más de un bloque. El primero es el hilo del pedido.
-    ...(draft.designId && blockThreads(draft).length ? { threadIds: [draft.threadId, ...blockThreads(draft)] } : {}),
+    ...(draft.designId && extra.length ? { threadIds: [draft.threadId, ...extra] } : {}),
   }
 }
 
@@ -152,8 +189,8 @@ export function threadLabel(name: string | undefined, code?: string) {
 }
 
 export function orderConfirmation(workshop: string, customer: string, draft: Draft, price: string, deposit: string) {
-  const unitCents = parseCents(price)
-  const depositCents = parseCents(deposit)
+  const unitCents = parseAmountCents(price)
+  const depositCents = parseAmountCents(deposit)
   if (!unitCents || depositCents === undefined || unitCents > 2147483647 || depositCents > 2147483647) {
     throw new Error('Revisa que el precio y el anticipo estén dentro del rango permitido.')
   }
@@ -213,6 +250,29 @@ function toSale(row: SaleRow): Order {
 }
 
 const salesColumns = 'folio,customer_id,confirmed_at,customer:customers(name),garments:order_garments(garment,size,quantity,unit_price_cents),payments(kind,amount_cents,paid_at),production:production_orders(stage,updated_at),sheets:technical_sheets(revision,snapshot,issued_at)'
+
+export async function loadGarmentTemplates(
+  client: SupabaseClient, workshop: string, signal: AbortSignal,
+): Promise<GarmentTemplateRow[]> {
+  const { data, error } = await client.from('garment_templates')
+    .select('name,configuration,fabric_id,embroidery_design_id,thread_id')
+    .eq('workshop_id', workshop).order('name').abortSignal(signal)
+  if (error) throw error
+  return data as unknown as GarmentTemplateRow[]
+}
+
+export async function confirmWorkshopOrder(
+  client: SupabaseClient,
+  payload: ReturnType<typeof orderConfirmation> & { p_request: string },
+): Promise<string> {
+  const { data, error } = await client.rpc('confirm_workshop_order', payload)
+  if (error) {
+    if (error.code === '22023' || error.code === '42501') throw new Error(error.message)
+    throw new Error('No pudimos verificar el guardado. Intenta confirmar de nuevo.')
+  }
+  if (typeof data !== 'string' || !data) throw new Error('Supabase no devolvió el folio. Intenta confirmar de nuevo.')
+  return data
+}
 
 export async function loadSales(client: SupabaseClient, workshop: string, signal: AbortSignal, folio?: string) {
   const pageSize = 200

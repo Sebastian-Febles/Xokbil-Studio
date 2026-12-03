@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
-import { parseCents, type Customer, type Draft } from '../../domain/orders'
-import type { PriceList, QuoteRecord } from '../../domain/quotes'
-import { loadCustomers } from '../customers/customerData'
-import { downloadDst, loadDst, signEmbroideryImages } from '../inventory/embroideryStorage'
-import { loadInventory } from '../inventory/inventoryData'
-import { loadWorkshopSettings } from '../preferences/settingsData'
-import { Configurator, type SaveQuoteInput } from './Configurator'
-import { garmentPayload, loadProduction, loadSales, orderConfirmation, saveOrderPayment, toDraft } from './orderData'
+import { insertProspectCustomer, loadCustomers } from '../../../../apis/customers'
+import { signEmbroideryImages } from '../../../../apis/embroideryStorage'
+import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
+import { loadInventory, loadSheetEmbroideryCatalogMeta } from '../../../../apis/inventory'
+import {
+  confirmWorkshopOrder, garmentPayload, loadGarmentTemplates, loadProduction, loadSales,
+  orderConfirmation, saveOrderPayment, toDraft,
+} from '../../../../apis/orders'
 import {
   acceptWorkshopQuote, loadPriceList, loadQuoteFabricCosts, loadQuotes, saveWorkshopQuote,
-} from './quoteData'
+} from '../../../../apis/quotes'
+import { loadWorkshopSettings } from '../../../../apis/settings'
+import { parseCents, type Customer, type Draft } from '../../domain/orders'
+import type { PriceList, QuoteRecord } from '../../domain/quotes'
+import { downloadDst, loadDst } from '../../ui/DstPreview'
+import { LoadingData } from '../../ui/LoadingData'
+import { Configurator, type SaveQuoteInput } from './Configurator'
 import { SaleDetail, Sales, TechnicalSheet, type SheetEmbroidery } from './Sales'
 
 async function loadConfiguratorData(
@@ -20,14 +25,12 @@ async function loadConfiguratorData(
   const [customers, catalog, templates, priceList, fabricCosts, loadedQuotes, settings] = await Promise.all([
     loadCustomers(client, workshop, signal),
     loadInventory(client, workshop, signal),
-    client.from('garment_templates').select('name,configuration,fabric_id,embroidery_design_id,thread_id')
-      .eq('workshop_id', workshop).order('name').abortSignal(signal),
+    loadGarmentTemplates(client, workshop, signal),
     loadPriceList(client, workshop, signal).catch((): PriceList | null => null),
     loadQuoteFabricCosts(client, workshop).catch((): Record<string, number> => ({})),
     quoteFolio ? loadQuotes(client, workshop, signal, quoteFolio).catch((): QuoteRecord[] => []) : Promise.resolve<QuoteRecord[]>([]),
     loadWorkshopSettings(client, workshop, signal),
   ])
-  if (templates.error) throw templates.error
   // Sin imagen firmada el configurador funciona igual; solo no muestra la referencia.
   const images = await signEmbroideryImages(client, catalog.embroideries.flatMap(({ referencePath }) =>
     referencePath ? [referencePath] : [])).catch((): Record<string, string> => ({}))
@@ -43,7 +46,7 @@ async function loadConfiguratorData(
     widthMm: item.dstInfo?.widthMm,
     heightMm: item.dstInfo?.heightMm,
   }))
-  const presets = templates.data.map((item) => [item.name, toDraft({
+  const presets = templates.map((item) => [item.name, toDraft({
     ...item.configuration, fabricId: item.fabric_id ?? catalog.fabrics[0]?.id,
     designId: item.embroidery_design_id, threadId: item.thread_id ?? catalog.threads[0]?.id,
   })] as const)
@@ -73,13 +76,7 @@ export function ConfiguratorPage({ client, workshop }: DataProps) {
     if (request.current?.fingerprint !== fingerprint) request.current = { id: crypto.randomUUID(), fingerprint }
     let folio = pendingOrderFolio
     if (!folio) {
-      const { data: resultFolio, error } = await client.rpc('confirm_workshop_order', { ...input, p_request: request.current.id })
-      if (error) {
-        if (error.code === '22023' || error.code === '42501') throw new Error(error.message)
-        throw new Error('No pudimos verificar el guardado. Intenta confirmar de nuevo.')
-      }
-      if (typeof resultFolio !== 'string' || !resultFolio) throw new Error('Supabase no devolvió el folio. Intenta confirmar de nuevo.')
-      folio = resultFolio
+      folio = await confirmWorkshopOrder(client, { ...input, p_request: request.current.id })
     }
 
     if (data?.fromQuote) {
@@ -128,27 +125,23 @@ export function ConfiguratorPage({ client, workshop }: DataProps) {
 
   async function registerProspect(prospect: { name: string; phone: string; usualSize: string }): Promise<Customer> {
     const id = crypto.randomUUID()
-    const { data: saved, error } = await client.from('customers').insert({
-      workshop_id: workshop,
-      id,
-      name: prospect.name,
-      phone: prospect.phone,
-      usual_size: prospect.usualSize || null,
-    }).select('id,name,phone,usual_size').single()
-    if (error?.code === '23505') {
-      const existing = data?.customers.find(({ phone }) => phone === prospect.phone)
-      if (existing) return existing
-      throw new Error('Ya existe un cliente con ese teléfono. Selecciónalo de la lista.')
+    try {
+      const result = await insertProspectCustomer(client, workshop, id, prospect)
+      if ('duplicatePhone' in result) {
+        const existing = data?.customers.find(({ phone }) => phone === prospect.phone)
+        if (existing) return existing
+        throw new Error('Ya existe un cliente con ese teléfono. Selecciónalo de la lista.')
+      }
+      const { customer } = result
+      setData((current) => current ? {
+        ...current,
+        customers: [...current.customers, customer].sort((a, b) => a.name.localeCompare(b.name, 'es-MX')),
+      } : current)
+      return customer
+    } catch (failure) {
+      if (failure instanceof Error && failure.message.startsWith('Ya existe')) throw failure
+      throw new Error(businessError(failure) ?? 'No pudimos registrar el cliente.')
     }
-    if (error || !saved) throw new Error(businessError(error) ?? 'No pudimos registrar el cliente.')
-    const customer: Customer = {
-      id: saved.id, name: saved.name, phone: saved.phone ?? '', usualSize: saved.usual_size ?? '',
-    }
-    setData((current) => current ? {
-      ...current,
-      customers: [...current.customers, customer].sort((a, b) => a.name.localeCompare(b.name, 'es-MX')),
-    } : current)
-    return customer
   }
 
   if (!data) return <LoadingData title="Configurador de prenda" failed={failed} retry={retry} />
@@ -214,22 +207,14 @@ function SavedOrder({ client, workshop, folio, sheet, canSell }: DataProps & {
     if (!designId) return
     let active = true
     ;(async () => {
-      const [designResult, threadResult] = await Promise.all([
-        client.from('embroidery_designs').select('code,reference_path,dst_path')
-          .eq('workshop_id', workshop).eq('id', designId).maybeSingle(),
-        threadId
-          ? client.from('threads').select('code').eq('workshop_id', workshop).eq('id', threadId).maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
-      ])
-      const design = designResult.error ? null : designResult.data
-      const threadCode = threadResult.error ? undefined : threadResult.data?.code
-      const images = design?.reference_path
-        ? await signEmbroideryImages(client, [design.reference_path]).catch((): Record<string, string> => ({}))
+      const { design, threadCode } = await loadSheetEmbroideryCatalogMeta(client, workshop, designId, threadId)
+      const images = design?.referencePath
+        ? await signEmbroideryImages(client, [design.referencePath]).catch((): Record<string, string> => ({}))
         : {}
       if (!active) return
-      const dstPath = design?.dst_path ?? undefined
+      const dstPath = design?.dstPath
       setEmbroidery({
-        imageUrl: design?.reference_path ? images[design.reference_path] : undefined,
+        imageUrl: design?.referencePath ? images[design.referencePath] : undefined,
         download: design && dstPath ? () => downloadDst(client, { code: design.code, dstPath }) : undefined,
         threadCode, dstPath, loadDst: dstPath ? (path: string) => loadDst(client, path) : undefined,
       })

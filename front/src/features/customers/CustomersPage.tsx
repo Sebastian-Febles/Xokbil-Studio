@@ -1,12 +1,13 @@
 import { useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { downloadCsv } from '../../lib/csvDownload'
-import { LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
+import { insertCustomer, loadCustomers } from '../../../../apis/customers'
+import { useWorkshopData, type DataProps } from '../../../../apis/errors'
+import { loadSales } from '../../../../apis/orders'
 import type { Customer } from '../../domain/orders'
-import { loadSales } from '../orders/orderData'
+import { downloadCsv } from '../../lib/csvDownload'
+import { LoadingData } from '../../ui/LoadingData'
 import { Customers } from './Customers'
-import { customerColumns, loadCustomers, toCustomer } from './customerData'
 
 async function loadDirectory(client: SupabaseClient, workshop: string, signal: AbortSignal) {
   const [customers, orders] = await Promise.all([loadCustomers(client, workshop, signal), loadSales(client, workshop, signal)])
@@ -24,26 +25,9 @@ export function CustomersPage({ client, workshop }: DataProps) {
       previous.fields.phone === fields.phone && previous.fields.usualSize === fields.usualSize
     const id = sameRequest ? previous.id : crypto.randomUUID()
     pending.current = { id, fields }
-    const result = await client.from('customers').insert({
-      workshop_id: workshop, id, name: fields.name, phone: fields.phone || null, usual_size: fields.usualSize || null,
-    }).select(customerColumns).single()
-
-    let row = result.data
-    if (result.error?.code === '23505') {
-      const existing = await client.from('customers').select(customerColumns)
-        .eq('workshop_id', workshop).eq('id', id).maybeSingle()
-      if (existing.error) throw existing.error
-      row = existing.data
-      if (!row) {
-        pending.current = null
-        return undefined
-      }
-    } else if (result.error) {
-      throw result.error
-    }
-    if (!row) throw new Error('Supabase no devolvió el cliente guardado.')
+    const customer = await insertCustomer(client, workshop, id, fields)
     pending.current = null
-    const customer = toCustomer(row)
+    if (!customer) return undefined
     setData((current) => !current || current.customers.some((item) => item.id === customer.id)
       ? current : { ...current, customers: [...current.customers, customer] })
     return customer

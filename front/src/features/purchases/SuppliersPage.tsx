@@ -1,13 +1,14 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
+import { businessError, useWorkshopData, type DataProps } from '../../../../apis/errors'
+import { loadSuppliers, saveWorkshopSupplier, type SupplierRecord } from '../../../../apis/purchases'
 import { matchesSearch } from '../../lib/format'
-import { businessError, LoadingData, useWorkshopData, type DataProps } from '../../lib/workshopData'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
 import { DataToolbar } from '../../ui/DataToolbar'
 import { Drawer } from '../../ui/Drawer'
 import { EmptyState } from '../../ui/EmptyState'
+import { LoadingData } from '../../ui/LoadingData'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon } from '../../ui/visuals'
-import { loadSuppliers, saveWorkshopSupplier, type SupplierRecord } from './purchasesData'
 
 type EditingSupplier = { mode: 'new' } | { mode: 'edit'; supplier: SupplierRecord }
 
