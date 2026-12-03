@@ -36,6 +36,8 @@ export async function signUpWithEmail(
   return {
     hasSession: Boolean(data.session),
     errorCode: error?.code,
+    /** Estado HTTP del error: 500 o más indica un fallo del servidor, como el envío del correo por SMTP. */
+    errorStatus: error?.status,
     failed: Boolean(error),
   }
 }

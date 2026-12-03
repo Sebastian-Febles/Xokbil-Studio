@@ -306,6 +306,15 @@ export function SignUpFlow({
           setPasswordError('Elige una contraseña más segura (al menos 8 caracteres con letras y números).')
           return
         }
+        if (result.errorCode === 'email_address_invalid') {
+          setError('Ese correo no es válido para registrarse. Revísalo o usa otro.')
+          return
+        }
+        if (result.errorCode === 'unexpected_failure' || (result.errorStatus ?? 0) >= 500) {
+          // Suele ser el envío del correo (SMTP); los datos de la persona no son el problema.
+          setError('No pudimos enviar el correo de verificación. Intenta de nuevo en unos minutos.')
+          return
+        }
         if (result.errorCode !== 'user_already_exists') {
           setError('No pudimos crear tu cuenta. Revisa los datos e intenta de nuevo.')
           return
