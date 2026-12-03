@@ -512,7 +512,7 @@ main { max-width: 1440px; margin: 0 auto; padding: var(--space-6); }
 /* Encabezado y barra de herramientas sobre el contenido siguiente, para que sus menús flotantes no queden detrás. */
 .page-header {
   position: relative;
-  z-index: 30;
+  z-index: 3; /* Por debajo de la barra superior (10) y del menú de tablet (9). */
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -585,7 +585,7 @@ main { max-width: 1440px; margin: 0 auto; padding: var(--space-6); }
 /* DataToolbar */
 .data-toolbar {
   position: relative;
-  z-index: 20;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
