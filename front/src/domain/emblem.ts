@@ -87,3 +87,18 @@ export const INTRO_SESSION_KEY = 'xokbil-intro-visto'
 export function shouldPlayIntro(alreadySeen: boolean, reducedMotion: boolean): boolean {
   return !alreadySeen && !reducedMotion
 }
+
+/** Avance de 0 a 1 de una sección fija mientras se recorre con el scroll. */
+export function scrollSectionProgress(top: number, height: number, viewportHeight: number): number {
+  const travel = height - viewportHeight
+  if (!Number.isFinite(top) || !Number.isFinite(travel) || travel <= 0) return top <= 0 ? 1 : 0
+  return Math.min(1, Math.max(0, -top / travel))
+}
+
+/** Momentos del bordado por scroll: centro, pétalos y rombo. */
+export const SHOWCASE_STEP_LIMITS = [0.26, 0.56] as const
+
+export function showcaseStep(progress: number): 0 | 1 | 2 {
+  if (!(progress >= SHOWCASE_STEP_LIMITS[0])) return 0
+  return progress >= SHOWCASE_STEP_LIMITS[1] ? 2 : 1
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { EMBLEM_CELLS, EMBLEM_RADIUS, shouldPlayIntro } from '../src/domain/emblem.ts'
+import { EMBLEM_CELLS, EMBLEM_RADIUS, scrollSectionProgress, shouldPlayIntro, showcaseStep } from '../src/domain/emblem.ts'
 
 test('el emblema no repite puntadas y queda dentro de la cuadrícula', () => {
   const keys = new Set(EMBLEM_CELLS.map(({ x, y }) => `${x},${y}`))
@@ -41,4 +41,22 @@ test('el intro se muestra una sola vez por sesión y nunca con movimiento reduci
   assert.equal(shouldPlayIntro(true, false), false)
   assert.equal(shouldPlayIntro(false, true), false)
   assert.equal(shouldPlayIntro(true, true), false)
+})
+
+test('el avance de la sección del emblema va de 0 a 1 con el scroll', () => {
+  assert.equal(scrollSectionProgress(100, 2000, 800), 0)
+  assert.equal(scrollSectionProgress(0, 2000, 800), 0)
+  assert.equal(scrollSectionProgress(-600, 2000, 800), 0.5)
+  assert.equal(scrollSectionProgress(-1200, 2000, 800), 1)
+  assert.equal(scrollSectionProgress(-5000, 2000, 800), 1)
+  assert.equal(scrollSectionProgress(-10, 500, 800), 1)
+})
+
+test('el emblema pasa por centro, pétalos y rombo', () => {
+  assert.equal(showcaseStep(0), 0)
+  assert.equal(showcaseStep(0.2), 0)
+  assert.equal(showcaseStep(0.3), 1)
+  assert.equal(showcaseStep(0.7), 2)
+  assert.equal(showcaseStep(1), 2)
+  assert.equal(showcaseStep(Number.NaN), 0)
 })

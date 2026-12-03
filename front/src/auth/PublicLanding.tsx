@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { INTRO_SESSION_KEY, shouldPlayIntro } from '../domain/emblem'
 import { formatAnimatedCount, PRODUCT_METRICS } from '../domain/presentation'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { Greca, Icon, StitchLine, type IconName } from '../ui/visuals'
 import { XokbilEmblem, XokbilLockup } from '../ui/XokbilEmblem'
 import { AppTourMockups } from './AppTourMockups'
+import { EmblemShowcase } from './EmblemShowcase'
 import { LandingIntro } from './LandingIntro'
 import { LiveOrderSheet } from './LiveOrderSheet'
 import { PrivacyNoticeDrawer } from './PrivacyNoticeDrawer'
@@ -203,14 +204,33 @@ export function PublicLanding({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [introPhase, setIntroPhase] = useState<IntroPhase>(initialIntroPhase)
   const metricsReveal = useRevealOnce<HTMLElement>()
+  const pageRef = useRef<HTMLDivElement>(null)
 
+  // El scroll alimenta el hilo de progreso, el giro del emblema y el paralaje del héroe.
   useEffect(() => {
-    function onScroll() {
-      setScrolled(window.scrollY > 12)
+    const motion = !isReducedMotion()
+    let frame = 0
+    function update() {
+      frame = 0
+      const y = window.scrollY
+      setScrolled(y > 12)
+      const page = pageRef.current
+      if (!page || !motion) return
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      page.style.setProperty('--scroll-y', String(Math.round(y)))
+      page.style.setProperty('--scroll-progress', max > 0 ? Math.min(1, y / max).toFixed(4) : '0')
     }
-    onScroll()
+    function onScroll() {
+      if (!frame) frame = window.requestAnimationFrame(update)
+    }
+    update()
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      window.cancelAnimationFrame(frame)
+    }
   }, [])
 
   useEffect(() => {
@@ -229,7 +249,7 @@ export function PublicLanding({
     target.scrollIntoView({ behavior: isReducedMotion() ? 'auto' : 'smooth', block: 'start' })
   }
 
-  return <div className="landing-page" data-ready={introPhase === 'playing' ? undefined : 'true'}>
+  return <div ref={pageRef} className="landing-page" data-ready={introPhase === 'playing' ? undefined : 'true'}>
     {introPhase !== 'done' && <LandingIntro
       onReveal={() => setIntroPhase('revealing')}
       onDone={() => setIntroPhase('done')}
@@ -303,12 +323,14 @@ export function PublicLanding({
           </div>
         </div>
       </nav>}
+      <span className="landing-progress" aria-hidden="true" />
     </header>
 
     <main id="inicio-contenido" tabIndex={-1} className="landing-main">
       {/* b. Héroe en dos columnas */}
       <section className="landing-hero" aria-labelledby="landing-hero-title">
         <Greca className="landing-hero-greca" />
+        <XokbilEmblem className="landing-hero-emblem" stitch />
         <StitchLine
           className="landing-hero-stitch"
           viewBox="0 0 1120 80"
@@ -320,7 +342,9 @@ export function PublicLanding({
           <div className="landing-hero-copy">
             <p className="landing-kicker">PARA TALLERES DE GUAYABERAS · TEKIT, YUCATÁN</p>
             <h1 id="landing-hero-title" className="landing-title">
-              Cada guayabera, <em>a tiempo</em>, del pedido a la entrega
+              <span className="landing-word" style={{ '--w': 0 } as CSSProperties}>Cada</span> <span className="landing-word" style={{ '--w': 1 } as CSSProperties}>guayabera,</span>{' '}
+              <span className="landing-nowrap"><em><span className="landing-word" style={{ '--w': 2 } as CSSProperties}>a</span> <span className="landing-word" style={{ '--w': 3 } as CSSProperties}>tiempo</span></em><span className="landing-word" style={{ '--w': 3 } as CSSProperties}>,</span></span>{' '}
+              <span className="landing-word" style={{ '--w': 4 } as CSSProperties}>del</span> <span className="landing-word" style={{ '--w': 5 } as CSSProperties}>pedido</span> <span className="landing-word" style={{ '--w': 6 } as CSSProperties}>a</span> <span className="landing-word" style={{ '--w': 7 } as CSSProperties}>la</span> <span className="landing-word" style={{ '--w': 8 } as CSSProperties}>entrega</span>
             </h1>
             <p className="landing-subtitle">
               Configura prendas a medida, controla el bordado DST por zonas, coordina la producción y cobra en
@@ -371,6 +395,9 @@ export function PublicLanding({
           </dl>
         </div>
       </section>
+
+      {/* Emblema que se borda con el scroll */}
+      <EmblemShowcase />
 
       {/* d. Cómo funciona: 3 pasos conectados por línea de puntada */}
       <RevealSection id="sec-como-funciona" labelledBy="landing-steps-title" className="landing-section">
@@ -527,6 +554,7 @@ export function PublicLanding({
       <RevealSection labelledBy="landing-final-title" className="landing-section">
         <div className="landing-container">
           <div className="landing-cta-final">
+            <XokbilEmblem className="landing-cta-emblem" stitch />
             <h2 id="landing-final-title" className="landing-heading">
               Organiza tu taller <em>hoy</em>
             </h2>
