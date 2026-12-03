@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useFloatingAlign } from './useFloatingAlign'
 import { Icon } from './visuals'
 
 export type SortOption = {
@@ -39,6 +40,10 @@ export function DataToolbar({
   const toolbarRef = useRef<HTMLDivElement>(null)
   const filterBtnRef = useRef<HTMLButtonElement>(null)
   const sortBtnRef = useRef<HTMLButtonElement>(null)
+  const filterPanelRef = useRef<HTMLDivElement>(null)
+  const sortMenuRef = useRef<HTMLDivElement>(null)
+  const filterAlign = useFloatingAlign(filterPanelRef, filterOpen)
+  const sortAlign = useFloatingAlign(sortMenuRef, sortOpen)
 
   useEffect(() => {
     if (!filterOpen && !sortOpen) return
@@ -104,7 +109,7 @@ export function DataToolbar({
           <span>{filters.label ?? 'Filtrar'}</span>
           {(filters.activeCount ?? 0) > 0 && <span className="count-pill">{filters.activeCount}</span>}
         </button>
-        {filterOpen && <div id={filterId} className="floating-panel filter-panel" role="region" aria-label="Opciones de filtro">
+        {filterOpen && <div ref={filterPanelRef} id={filterId} className="floating-panel filter-panel" data-align={filterAlign} role="region" aria-label="Opciones de filtro">
           <div className="filter-panel-body">{filters.content}</div>
           <div className="filter-panel-actions">
             <button type="button" className="button button-secondary" onClick={() => {
@@ -134,7 +139,7 @@ export function DataToolbar({
           <Icon name="sort" />
           <span>{activeSort ? `Ordenar: ${activeSort.label}` : 'Ordenar'}</span>
         </button>
-        {sortOpen && <div id={sortId} className="floating-menu" role="menu">
+        {sortOpen && <div ref={sortMenuRef} id={sortId} className="floating-menu" data-align={sortAlign} role="menu">
           {sort.options.map((option) => <button
             key={option.value}
             type="button"
