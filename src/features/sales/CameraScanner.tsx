@@ -200,23 +200,23 @@ export function CameraScanner({
     onClose={handleClose}
     footer={<button type="button" className="button button-secondary" onClick={handleClose}>Cerrar</button>}
   >
-    {status === 'error'
-      ? <p className="field-error camera-error" role="alert">{errorMessage}</p>
-      : <div className="camera-scanner-body">
-        <div className="camera-viewport">
-          <video
-            ref={videoRef}
-            className="camera-video"
-            aria-label="Vista de la cámara trasera para escanear códigos de barras"
-            autoPlay
-            playsInline
-            muted
-          />
-          <div className="camera-guide" aria-hidden="true" />
-        </div>
-        <p className="meta" role="status">
-          {status === 'starting' ? 'Activando cámara trasera…' : 'Buscando código de barras Code 128 o QR…'}
-        </p>
-      </div>}
+    {status === 'error' && <p className="field-error camera-error" role="alert">{errorMessage}</p>}
+    {/* El video siempre está montado: si se reabre tras un error, la cámara ya tiene dónde mostrarse. */}
+    <div className="camera-scanner-body" hidden={status === 'error'}>
+      <div className="camera-viewport">
+        <video
+          ref={videoRef}
+          className="camera-video"
+          aria-label="Vista de la cámara trasera para escanear códigos de barras"
+          autoPlay
+          playsInline
+          muted
+        />
+        <div className="camera-guide" aria-hidden="true" />
+      </div>
+      <p className="meta" role="status">
+        {status === 'starting' ? 'Activando cámara trasera…' : 'Buscando código de barras Code 128 o QR…'}
+      </p>
+    </div>
   </Drawer>
 }

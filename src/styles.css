@@ -1454,6 +1454,7 @@ main { max-width: 1440px; margin: 0 auto; padding: var(--space-6); }
 
 /* Escáner de cámara en Nueva venta */
 .camera-scanner-body { display: grid; gap: var(--space-3); }
+.camera-scanner-body[hidden] { display: none; }
 .camera-viewport {
   position: relative;
   width: 100%;
