@@ -10,6 +10,7 @@ import { PageHeader } from '../../ui/PageHeader'
 import { StockBadge } from '../../ui/StockBadge'
 import { Icon } from '../../ui/visuals'
 import type { WorkshopSettings } from '../preferences/settingsData'
+import { CameraScanner } from './CameraScanner'
 import { ReceiptTicket } from './ReceiptTicket'
 import { paymentMethods, type CounterSaleRecord, type PaymentMethod, type SalePaymentInput } from './salesData'
 
@@ -50,6 +51,7 @@ export function Pos({
   const [method2, setMethod2] = useState<PaymentMethod>('Tarjeta')
   const [cash2Input, setCash2Input] = useState('')
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
+  const [scannerOpen, setScannerOpen] = useState(false)
   const [error, setError] = useState('')
   const [charging, setCharging] = useState(false)
   const [completedSale, setCompletedSale] = useState<CounterSaleRecord | null>(null)
@@ -136,22 +138,26 @@ export function Pos({
     }))
   }
 
-  function handleBarcodeSubmit(event: FormEvent) {
-    event.preventDefault()
-    const trimmed = search.trim()
+  function processScannedCode(rawCode: string, allowSingleFilteredMatch = false) {
+    const trimmed = rawCode.trim()
     if (!trimmed) return
     const exact = garments.find((item) => item.code.toLowerCase() === trimmed.toLowerCase())
     if (exact) {
       addToCart(exact)
       setSearch('')
       searchRef.current?.focus()
-    } else if (visibleGarments.length === 1) {
+    } else if (allowSingleFilteredMatch && visibleGarments.length === 1) {
       addToCart(visibleGarments[0])
       setSearch('')
       searchRef.current?.focus()
     } else {
       setScanNotice(`No se encontró una prenda con el código «${trimmed}».`)
     }
+  }
+
+  function handleBarcodeSubmit(event: FormEvent) {
+    event.preventDefault()
+    processScannedCode(search, true)
   }
 
   function buildPayments(): SalePaymentInput[] | string {
@@ -409,9 +415,14 @@ export function Pos({
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          <button type="submit" className="button button-secondary">
-            <Icon name="search" />Buscar
-          </button>
+          <div className="pos-search-actions">
+            <button type="submit" className="button button-secondary">
+              <Icon name="search" />Buscar
+            </button>
+            <button type="button" className="button button-secondary" onClick={() => setScannerOpen(true)}>
+              <Icon name="barcode" />Escanear con cámara
+            </button>
+          </div>
         </form>
 
         {scanNotice && <p className="meta" role="status">{scanNotice}</p>}
@@ -472,5 +483,11 @@ export function Pos({
     <BottomSheet open={mobileCartOpen} title="Carrito de venta" onClose={() => setMobileCartOpen(false)}>
       {cartPanelContent}
     </BottomSheet>
+
+    <CameraScanner
+      open={scannerOpen}
+      onClose={() => setScannerOpen(false)}
+      onDetect={(code) => processScannedCode(code, false)}
+    />
   </>
 }
