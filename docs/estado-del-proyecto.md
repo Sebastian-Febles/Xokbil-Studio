@@ -12,7 +12,7 @@ Xokbil Studio ya funciona con datos reales en Supabase. Administración, Mostrad
 
 Todos los permisos se aplican en la base de datos.
 
-La aplicación está publicada en **https://xokbil-studio.netlify.app** y también se puede ejecutar en local con `npm run dev`.
+La aplicación está publicada en **https://xokbil-studio.vercel.app** y también se puede ejecutar en local con `npm run dev`.
 
 ## Avance por actividad
 
@@ -30,7 +30,7 @@ La aplicación está publicada en **https://xokbil-studio.netlify.app** y tambi�
 | A10 · Producción | ✅ Hecho | Lista y tablero de Pendiente a Entregado. Si otra cuenta cambió la etapa, avisa en lugar de sobrescribir. Entrega bloqueada con saldo. | — |
 | A11 · Ficha técnica | ✅ Hecho | Ficha de corte y bordado con la especificación aprobada, imagen de referencia del bordado, descarga del `.DST`, clave del hilo, hilos por bloque de color en el orden de la máquina, puntadas y dibujo del bordado con los hilos aprobados. Se imprime o guarda como PDF desde el navegador. | Agregar metraje (A8). Las claves de los hilos iniciales (`blue`, `ivory`, `green`) son provisionales: hay que dar de alta los hilos con su código real del proveedor. |
 | A12 · Pruebas | 🟡 Parcial | Pruebas automáticas que GitHub Actions corre en cada pull request, pruebas de permisos en Supabase y recorrido con las tres cuentas del equipo. | Pruebas de usabilidad con el taller, con lector de pantalla y en un celular real. |
-| Publicación | ✅ Hecho | Publicada en Netlify en https://xokbil-studio.netlify.app desde `main` del repositorio `almeida-crypto/Xokbil-Studio`. Cada cambio en `main` se publica solo y cada pull request genera una vista previa. | Probarla en distintos dispositivos, incluido un celular real (ver A12). |
+| Publicación | ✅ Hecho | Publicada en Vercel en https://xokbil-studio.vercel.app (antes en Netlify, https://xokbil-studio.netlify.app) desde `main` del repositorio `almeida-crypto/Xokbil-Studio`. Cada cambio en `main` se publica solo y cada pull request genera una vista previa. | Probarla en distintos dispositivos, incluido un celular real (ver A12). |
 
 ## Verificación
 
@@ -74,6 +74,7 @@ El 28 de noviembre también se recorrió el flujo completo en la web con las tre
 | 30 nov 2026 | PR #11: la ficha técnica muestra la clave del hilo junto a su nombre. |
 | 30 nov 2026 | PR #12: registro de correcciones de inventario con motivo, autor y fecha (A5). PR #13: logo oficial. |
 | 1 dic 2026 | Lectura de archivos `.DST`: dibujo del bordado, bloques de color, hilo por bloque en configurador y ficha, y diseño real a tamaño sobre la guayabera con acercamiento. |
+| 3 dic 2026 | PR #27: intro animado del emblema en punto de cruz, sección «Puntada por puntada» y «Hecho para Tekit». La publicación pasa a Vercel (https://xokbil-studio.vercel.app) porque el plan gratuito de Netlify pausó los despliegues al agotar sus créditos del mes. |
 
 ## Pendientes en orden propuesto
 
