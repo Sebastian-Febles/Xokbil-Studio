@@ -2,7 +2,7 @@
 
 La capa [`apis/`](../apis/) es la única parte de la aplicación web que se comunica con Supabase. Toda operación de escritura crítica pasa por **funciones RPC públicas** (`security invoker`) que delegan en funciones privadas del esquema `workshop_private` (`security definer`), donde se validan rol, pertenencia al taller, reglas de negocio e idempotencia dentro de una sola transacción.
 
-Las 23 funciones públicas de PostgreSQL se definen en [`back/supabase/migrations/`](../back/supabase/migrations/).
+Las 27 funciones públicas de PostgreSQL se definen en [`back/supabase/migrations/`](../back/supabase/migrations/).
 
 ## Convenciones generales
 
@@ -192,13 +192,42 @@ Las 23 funciones públicas de PostgreSQL se definen en [`back/supabase/migration
 
 ---
 
-## 8. Consultas directas por RLS y Storage
+## 8. Registro de talleres e invitaciones
 
-Además de las 23 funciones RPC, `apis/` realiza lecturas `SELECT` protegidas por **Row Level Security** y contadas escrituras con permisos acotados por columna:
+### `create_workshop`
+- **Roles permitidos:** cualquier cuenta autenticada (`auth.uid() is not null`).
+- **Parámetros:** `p_name text` (nombre del taller, de 2 a 100 caracteres).
+- **Devuelve:** `uuid` — identificador del taller creado en `workshops`, con slug único derivado del nombre y membresía `'admin'` para la cuenta creadora.
+- **Errores frecuentes:** `42501` sin sesión; `22023` nombre vacío/fuera de rango o límite de 3 talleres creados por cuenta superado.
+
+### `create_workshop_invite`
+- **Roles permitidos:** `admin`.
+- **Parámetros:** `p_workshop uuid`, `p_role text` (`'counter'` | `'production'`), `p_days integer default 7` (entre 1 y 30 días).
+- **Devuelve:** `text` — código único legible de 8 caracteres (alfabeto `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, sin `0`/`O` ni `1`/`I`).
+- **Errores frecuentes:** `42501` sin permiso de Administración en el taller; `22023` rol inválido o vigencia fuera de `1..30`.
+
+### `accept_workshop_invite`
+- **Roles permitidos:** cualquier cuenta autenticada (`auth.uid() is not null`).
+- **Parámetros:** `p_code text` (8 caracteres; acepta espacios, guiones y minúsculas).
+- **Devuelve:** `uuid` — `workshop_id` al que se incorporó la cuenta con el rol de la invitación; marca `used_by` y `used_at`.
+- **Errores frecuentes:** `42501` sin sesión; `22023` formato inválido, código inexistente, invitación revocada, usada o vencida, o cuenta que ya pertenece al taller (no consume el código).
+
+### `revoke_workshop_invite`
+- **Roles permitidos:** `admin`.
+- **Parámetros:** `p_workshop uuid`, `p_invite uuid`.
+- **Devuelve:** `void` — marca `revoked_at` en la invitación del taller.
+- **Errores frecuentes:** `42501` sin permiso de Administración; `22023` invitación inexistente en el taller, ya utilizada o ya revocada.
+
+---
+
+## 9. Consultas directas por RLS y Storage
+
+Además de las 27 funciones RPC, `apis/` realiza lecturas `SELECT` protegidas por **Row Level Security** y contadas escrituras con permisos acotados por columna:
 
 | Módulo en `apis/` | Tablas / servicios consultados | Escrituras directas permitidas |
 | --- | --- | --- |
-| `auth.ts` | Supabase Auth, `workshop_members`, `workshops` | Solo sesión y contraseña vía `auth` |
+| `auth.ts` | Supabase Auth (`signInWithPassword`, `signUp`, `verifyOtp`, `resend`, `resetPasswordForEmail`, `exchangeCodeForSession`, `setSession`, `updateUser`), `workshop_members`, `workshops` | Solo sesión, registro, OTP y contraseña vía `auth` |
+| `workshops.ts` | `workshop_invites` (RLS solo `admin`) | Solo vía RPCs (`create_workshop`, `create_workshop_invite`, `accept_workshop_invite`, `revoke_workshop_invite`) |
 | `customers.ts` | `customers`, `orders`, `order_garments`, `payments` | `INSERT` en `customers` (`admin`, `counter`) |
 | `inventory.ts` | `fabrics`, `threads`, `embroidery_designs`, `inventory_adjustments` | `INSERT` en `fabrics`, `threads`, `embroidery_designs`; `UPDATE` de `name` en `embroidery_designs` (`admin`) |
 | `embroideryStorage.ts` | Bucket privado `embroidery` (límite 5 MB, URLs firmadas: 1 h imagen, 5 min descarga `.DST`), `embroidery_designs` | Carga/reemplazo y actualización de metadatos DST solo por `admin`, restringido a `<taller>/<bordado>/reference.(png\|jpg\|webp)` y `design.dst` |

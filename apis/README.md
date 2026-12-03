@@ -8,7 +8,8 @@ Es la **única carpeta** autorizada para crear consultas, ejecutar funciones RPC
 | --- | --- |
 | `apis/supabaseClient.ts` | Carga diferida e inicialización del cliente de Supabase con variables `VITE_SUPABASE_*`. |
 | `apis/errors.ts` | Tipo común `DataProps`, traducción de errores de negocio (`businessError`) y hook `useWorkshopData`. |
-| `apis/auth.ts` | Inicio y cierre de sesión, suscripción de estado de autenticación, membresías del taller y cambio de contraseña. |
+| `apis/auth.ts` | Inicio/cierre de sesión, registro, verificación OTP, recuperación de contraseña, retorno desde correo, membresías y cambio de contraseña. |
+| `apis/workshops.ts` | Creación de talleres, aceptación de códigos de invitación, consulta de invitaciones vigentes/históricas y revocación. |
 | `apis/customers.ts` | Listado paginado de clientes, alta idempotente y registro de prospectos. |
 | `apis/inventory.ts` | Catálogo de telas, hilos y bordados, altas, corrección de existencias, color real e historial de ajustes. |
 | `apis/finishedGarments.ts` | Catálogo de prendas terminadas, altas, movimientos de inventario e historial global o por prenda. |
