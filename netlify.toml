@@ -16,7 +16,8 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    # La cámara se permite solo a este sitio para «Escanear con cámara» en Nueva venta.
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
 
 # Los archivos de /assets llevan un hash en el nombre y pueden guardarse en caché un año.
 [[headers]]
