@@ -5,6 +5,7 @@ import {
   requestPasswordReset,
   resendSignupCode,
   signInWithEmail,
+  signInWithGoogle,
   signUpWithEmail,
   verifyEmailOtp,
 } from '../../../apis/auth'
@@ -18,9 +19,10 @@ import {
   signInErrorInfo,
   validateNewPassword,
 } from '../domain/account'
+import { isGoogleAuthEnabled } from '../domain/presentation'
 import { Icon } from '../ui/visuals'
 import { OtpCodeInput } from './OtpCodeInput'
-import { PrivacyNoticeDrawer } from './PublicLanding'
+import { PrivacyNoticeDrawer } from './PrivacyNoticeDrawer'
 
 const RESEND_COOLDOWN_SECONDS = 60
 
@@ -103,17 +105,64 @@ function PasswordStrengthHints({ password }: { password: string }) {
   </ul>
 }
 
+function GoogleAuthSection({
+  client,
+  disabled,
+  onError,
+}: {
+  client: SupabaseClient
+  disabled?: boolean
+  onError: (message: string) => void
+}) {
+  const [starting, setStarting] = useState(false)
+  if (!isGoogleAuthEnabled(import.meta.env)) return null
+
+  async function handleGoogle() {
+    if (starting || disabled) return
+    setStarting(true)
+    onError('')
+    try {
+      const result = await signInWithGoogle(client)
+      if (!result.ok) {
+        onError('No pudimos abrir el acceso con Google. Intenta de nuevo en un momento.')
+        setStarting(false)
+      }
+    } catch {
+      onError('No pudimos conectar con Google. Revisa tu conexión e intenta de nuevo.')
+      setStarting(false)
+    }
+  }
+
+  return <div className="auth-oauth-group">
+    <button
+      type="button"
+      className="button button-secondary auth-google-btn"
+      disabled={disabled || starting}
+      onClick={() => void handleGoogle()}
+    >
+      <svg className="google-mark" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z" />
+        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z" />
+        <path fill="#FBBC05" d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.57.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.1z" />
+        <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1c.95-2.84 3.6-4.95 6.72-4.95z" />
+      </svg>
+      <span>{starting ? 'Abriendo Google…' : 'Continuar con Google'}</span>
+    </button>
+    <div className="auth-divider" role="separator">
+      <span>o con tu correo</span>
+    </div>
+  </div>
+}
+
 export function LoginForm({
   client,
   initialNotice,
-  onBackHome,
   onGoSignUp,
   onGoForgot,
   onNeedEmailVerify,
 }: {
   client: SupabaseClient
   initialNotice?: string
-  onBackHome: () => void
   onGoSignUp: () => void
   onGoForgot: () => void
   onNeedEmailVerify: (email: string) => void
@@ -169,6 +218,7 @@ export function LoginForm({
   }
 
   return <div className="auth-flow">
+    <GoogleAuthSection client={client} disabled={pending || resending} onError={setError} />
     <form className="workflow-card" onSubmit={(event) => void handleSubmit(event)} noValidate>
       <div className="field">
         <label htmlFor="login-email">Correo electrónico</label>
@@ -219,10 +269,6 @@ export function LoginForm({
       <button type="button" className="auth-link-btn" onClick={onGoSignUp}>
         ¿No tienes cuenta? Crear cuenta
       </button>
-      <button type="button" className="auth-link-btn auth-link-muted" onClick={onBackHome}>
-        <Icon name="back" />
-        <span>Volver al inicio</span>
-      </button>
     </div>
   </div>
 }
@@ -231,13 +277,11 @@ export function SignUpFlow({
   client,
   initialVerifyEmail,
   onStepChange,
-  onBackHome,
   onGoSignIn,
 }: {
   client: SupabaseClient
   initialVerifyEmail?: string
   onStepChange?: (step: 'form' | 'verify') => void
-  onBackHome: () => void
   onGoSignIn: () => void
 }) {
   const [step, setStep] = useState<'form' | 'verify'>(initialVerifyEmail ? 'verify' : 'form')
@@ -416,6 +460,7 @@ export function SignUpFlow({
   }
 
   return <div className="auth-flow">
+    <GoogleAuthSection client={client} disabled={pending} onError={setError} />
     <form className="workflow-card" onSubmit={(event) => void handleSignUp(event)} noValidate>
       <div className="field">
         <label htmlFor="signup-name">Nombre completo</label>
@@ -480,13 +525,23 @@ export function SignUpFlow({
           />
           <span>Acepto el aviso de privacidad</span>
         </label>
-        <button
-          type="button"
-          className="auth-link-btn privacy-open-btn"
-          onClick={() => setPrivacyOpen(true)}
-        >
-          Leer aviso
-        </button>
+        <div className="privacy-row-links">
+          <button
+            type="button"
+            className="auth-link-btn privacy-open-btn"
+            onClick={() => setPrivacyOpen(true)}
+          >
+            Leer aviso
+          </button>
+          <a
+            className="auth-link-btn auth-link-muted privacy-open-btn"
+            href="/privacidad/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Ver aviso completo
+          </a>
+        </div>
       </div>
 
       {error && <p className="field-error" role="alert">{error}</p>}
@@ -499,10 +554,6 @@ export function SignUpFlow({
     <div className="auth-links">
       <button type="button" className="auth-link-btn" onClick={onGoSignIn}>
         ¿Ya tienes cuenta? Iniciar sesión
-      </button>
-      <button type="button" className="auth-link-btn auth-link-muted" onClick={onBackHome}>
-        <Icon name="back" />
-        <span>Volver al inicio</span>
       </button>
     </div>
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   loadUserMemberships, roleLabels, signOutLocal, subscribeAuthState,
@@ -9,10 +9,12 @@ import { ThemeToggle } from '../ui/ThemeToggle'
 import { Greca } from '../ui/visuals'
 import { WorkshopLogo } from '../ui/WorkshopLogo'
 import { ForgotPasswordFlow, LoginForm, RecoveryPasswordForm, SignUpFlow } from './AuthForms'
-import { PublicLanding } from './PublicLanding'
+import { AuthSplitLayout } from './AuthSplitLayout'
 import { WorkshopWelcome } from './WorkshopWelcome'
 
 export { roleLabels, type Membership, type WorkshopRole }
+
+const PublicLanding = lazy(() => import('./PublicLanding'))
 
 type AccessProps = {
   client: SupabaseClient
@@ -134,49 +136,58 @@ export function WorkshopAccess({ client, initialAuthCallback, children }: Access
   if (userId === undefined) return <AccessScreen title="Abriendo Xokbil Studio"><p role="status">Comprobando la sesión…</p></AccessScreen>
 
   if (userId && recoveryMode) {
-    return <AccessScreen title="Nueva contraseña">
+    return <AuthSplitLayout title="Nueva contraseña">
       <RecoveryPasswordForm client={client} onDone={finishRecovery} />
-    </AccessScreen>
+    </AuthSplitLayout>
   }
 
   if (!userId) {
     if (publicView === 'landing') {
-      return <PublicLanding
-        onSignIn={() => { setCallbackError(''); setPublicView('login') }}
-        onSignUp={() => { setVerifyEmail(''); setSignUpStep('form'); setCallbackError(''); setPublicView('signup') }}
-      />
+      return <Suspense fallback={<AccessScreen title="Abriendo Xokbil Studio"><p role="status">Preparando la presentación…</p></AccessScreen>}>
+        <PublicLanding
+          onSignIn={() => { setCallbackError(''); setPublicView('login') }}
+          onSignUp={() => { setVerifyEmail(''); setSignUpStep('form'); setCallbackError(''); setPublicView('signup') }}
+        />
+      </Suspense>
     }
     if (publicView === 'signup') {
-      return <AccessScreen title={signUpStep === 'verify' ? 'Verifica tu correo' : 'Crear cuenta'}>
+      return <AuthSplitLayout
+        title={signUpStep === 'verify' ? 'Verifica tu correo' : 'Crear cuenta'}
+        onBackLanding={() => { setVerifyEmail(''); setSignUpStep('form'); setPublicView('landing') }}
+      >
         <SignUpFlow
           key={verifyEmail || 'form'}
           client={client}
           initialVerifyEmail={verifyEmail || undefined}
           onStepChange={setSignUpStep}
-          onBackHome={() => { setVerifyEmail(''); setSignUpStep('form'); setPublicView('landing') }}
           onGoSignIn={() => { setVerifyEmail(''); setSignUpStep('form'); setPublicView('login') }}
         />
-      </AccessScreen>
+      </AuthSplitLayout>
     }
     if (publicView === 'forgot') {
-      return <AccessScreen title="Recuperar contraseña">
+      return <AuthSplitLayout
+        title="Recuperar contraseña"
+        onBackLanding={() => { setRecoveryMode(false); setPublicView('landing') }}
+      >
         <ForgotPasswordFlow
           client={client}
           onBackSignIn={() => { setRecoveryMode(false); setPublicView('login') }}
           onSetRecoveryMode={setRecoveryMode}
         />
-      </AccessScreen>
+      </AuthSplitLayout>
     }
-    return <AccessScreen title="Inicia sesión en tu taller">
+    return <AuthSplitLayout
+      title="Inicia sesión en tu taller"
+      onBackLanding={() => { setCallbackError(''); setPublicView('landing') }}
+    >
       <LoginForm
         client={client}
         initialNotice={callbackError}
-        onBackHome={() => { setCallbackError(''); setPublicView('landing') }}
         onGoSignUp={() => { setVerifyEmail(''); setSignUpStep('form'); setCallbackError(''); setPublicView('signup') }}
         onGoForgot={() => { setCallbackError(''); setPublicView('forgot') }}
         onNeedEmailVerify={(email) => { setVerifyEmail(email); setSignUpStep('verify'); setCallbackError(''); setPublicView('signup') }}
       />
-    </AccessScreen>
+    </AuthSplitLayout>
   }
 
   return <MemberAccess key={userId} client={client} userId={userId} render={children} />

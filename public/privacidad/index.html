@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Aviso de privacidad de Xokbil Studio, Tekit, Yucatán." />
+    <title>Aviso de privacidad | Xokbil Studio</title>
+    <link rel="icon" type="image/png" href="/icons/xokbil-192.png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #F6F4EF;
+        --surface: #FFFFFF;
+        --surface-muted: #F0F2EE;
+        --border: #CFD8D0;
+        --text: #1D302A;
+        --muted: #52645B;
+        --action: #2B6350;
+        --brand-forest: #142B25;
+        --brand-sand: #F4E7CE;
+        --focus: #2F4E7A;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0C0E0F;
+          --surface: #131618;
+          --surface-muted: #171A1D;
+          --border: #262B30;
+          --text: #F2F4F3;
+          --muted: #A1AAB1;
+          --action: #3DDC97;
+          --brand-forest: #111416;
+          --brand-sand: #F4E7CE;
+          --focus: #7CB4FF;
+        }
+      }
+
+      *, *::before, *::after { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 400 16px/1.6 "Segoe UI", Arial, sans-serif;
+      }
+
+      a {
+        color: var(--action);
+        text-underline-offset: 3px;
+      }
+
+      a:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+        border-radius: 4px;
+      }
+
+      .legal-header {
+        position: relative;
+        background: var(--brand-forest);
+        color: var(--brand-sand);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .greca {
+        display: block;
+        width: 100%;
+        height: 14px;
+        color: var(--brand-sand);
+        opacity: 0.22;
+      }
+
+      .container {
+        width: min(100%, 780px);
+        margin-inline: auto;
+        padding-inline: clamp(16px, 4vw, 28px);
+      }
+
+      .header-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        padding-block: 18px 20px;
+      }
+
+      .brand {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--brand-sand);
+        text-decoration: none;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .header-nav {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .header-nav a {
+        color: var(--brand-sand);
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      main {
+        padding-block: clamp(28px, 5vw, 48px) 56px;
+      }
+
+      article {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: clamp(20px, 4vw, 36px);
+      }
+
+      h1 {
+        margin: 0 0 6px;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(26px, 4vw, 34px);
+        line-height: 1.2;
+      }
+
+      .updated {
+        margin: 0 0 24px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      h2 {
+        margin: 28px 0 10px;
+        font-size: 19px;
+        line-height: 1.3;
+      }
+
+      p, ul {
+        margin: 0 0 12px;
+      }
+
+      ul {
+        padding-inline-start: 22px;
+      }
+
+      li {
+        margin-bottom: 6px;
+      }
+
+      .contact-box {
+        margin-top: 10px;
+        padding: 14px 16px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--surface-muted);
+      }
+
+      .legal-footer {
+        border-top: 1px solid var(--border);
+        padding-block: 20px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .footer-inner {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+
+      .footer-links {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .footer-links a {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="legal-header">
+      <svg class="greca" aria-hidden="true">
+        <defs>
+          <pattern id="xokbil-greca-p" width="24" height="14" patternUnits="userSpaceOnUse">
+            <path d="M0 12h1V2h16v8h-8V6H5v6h19" fill="none" stroke="currentColor" stroke-width="1.5" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#xokbil-greca-p)" />
+      </svg>
+      <div class="container header-inner">
+        <a class="brand" href="/">Xokbil Studio</a>
+        <nav class="header-nav" aria-label="Enlaces legales">
+          <a href="/">Volver a la app</a>
+          <a href="/terminos/">Términos de uso</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <div class="container">
+        <article>
+          <h1>Aviso de privacidad</h1>
+          <p class="updated">Última actualización: 3 de diciembre de 2026</p>
+
+          <h2>1. Responsable</h2>
+          <p>
+            <strong>Xokbil Studio</strong>, con sede en Tekit, Yucatán, México, es responsable del tratamiento y
+            resguardo de los datos personales que se capturan en esta aplicación web.
+          </p>
+
+          <h2>2. Datos que se recaban</h2>
+          <ul>
+            <li>
+              <strong>De tu cuenta:</strong> nombre completo, correo electrónico y contraseña cifrada. Si eliges
+              iniciar sesión con Google, solo recibimos tu nombre, correo electrónico y foto de perfil básica.
+            </li>
+            <li>
+              <strong>De la operación del taller:</strong> clientes, teléfonos de contacto, pedidos, cotizaciones,
+              pagos, inventario de materiales y prendas terminadas, compras, gastos y avance de producción que
+              registra el propio taller.
+            </li>
+          </ul>
+
+          <h2>3. Para qué se usan</h2>
+          <ul>
+            <li>Autenticar tu cuenta, validar tu membresía y aplicar los permisos de tu rol en el taller.</li>
+            <li>Operar el flujo diario del taller (pedidos, bordado, producción, ventas, inventario y reportes).</li>
+            <li>Enviar códigos de verificación de correo y recuperación de contraseña, así como proteger la seguridad de las sesiones.</li>
+            <li>No mostramos publicidad de terceros ni vendemos o cedemos tus datos ni los de tus clientes.</li>
+          </ul>
+
+          <h2>4. Dónde se guardan</h2>
+          <ul>
+            <li><strong>Supabase:</strong> base de datos PostgreSQL, autenticación y archivos de bordado, con aislamiento por taller mediante Row Level Security (RLS).</li>
+            <li><strong>Netlify:</strong> publicación y entrega segura de la interfaz web.</li>
+            <li><strong>Brevo:</strong> envío de correos transaccionales de verificación y recuperación de cuenta.</li>
+            <li><strong>Google:</strong> inicio de sesión con Google, solo si lo eliges, y la tipografía de la página de presentación (Google Fonts), que recibe la dirección IP del navegador al cargarla.</li>
+          </ul>
+
+          <h2>5. Quién los ve</h2>
+          <p>
+            La información de cada taller únicamente es visible para los miembros autorizados de ese mismo taller, de
+            acuerdo con su rol asignado (<strong>Administración</strong>, <strong>Mostrador</strong> o
+            <strong>Producción</strong>). Las reglas de acceso se aplican directamente en la base de datos.
+          </p>
+
+          <h2>6. Derechos ARCO y contacto</h2>
+          <p>
+            Puedes ejercer tus derechos de <strong>acceso, rectificación, cancelación y oposición (ARCO)</strong>, así
+            como solicitar la baja de tu cuenta o la aclaración sobre el tratamiento de tus datos, escribiendo al
+            correo de contacto del taller:
+          </p>
+          <div class="contact-box" id="arco-contact">
+            Correo de contacto pendiente de configurar por el equipo del taller.
+          </div>
+
+          <h2>7. Cookies y almacenamiento local</h2>
+          <p>
+            Xokbil Studio no utiliza cookies de rastreo ni publicidad. Únicamente emplea el almacenamiento local del
+            navegador para mantener tu sesión activa, recordar tu preferencia de tema (claro, oscuro o sistema) y el
+            estado de los menús del taller.
+          </p>
+
+          <h2>8. Cambios al aviso</h2>
+          <p>
+            Cualquier actualización a este aviso de privacidad se publicará en esta misma dirección indicando la nueva
+            fecha de actualización.
+          </p>
+        </article>
+      </div>
+    </main>
+
+    <footer class="legal-footer">
+      <div class="container footer-inner">
+        <span>© Xokbil Studio · Tekit, Yucatán</span>
+        <div class="footer-links">
+          <a href="/terminos/">Términos de uso</a>
+          <a href="/">Ir a Xokbil Studio</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      // Completa aquí el correo de contacto real del taller antes de publicar (ej. "privacidad@tu-dominio.mx").
+      const CONTACT_EMAIL = ''
+      const box = document.getElementById('arco-contact')
+      if (box && CONTACT_EMAIL.trim()) {
+        const clean = CONTACT_EMAIL.trim()
+        const link = document.createElement('a')
+        link.href = 'mailto:' + clean + '?subject=' + encodeURIComponent('Solicitud de derechos ARCO — Xokbil Studio')
+        link.textContent = clean
+        box.textContent = 'Escribe a: '
+        box.appendChild(link)
+      }
+    </script>
+  </body>
+</html>
