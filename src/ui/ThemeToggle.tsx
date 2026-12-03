@@ -25,7 +25,7 @@ function applyTheme(preference: ThemePreference) {
   const effective = preference === 'dark' || (preference === 'system' && prefersDark) ? 'dark' : 'light'
   document.documentElement.dataset.theme = effective
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', effective === 'dark' ? '#0F1F1A' : '#F6F4EF')
+  if (meta) meta.setAttribute('content', effective === 'dark' ? '#0C0E0F' : '#F6F4EF')
 }
 
 export function ThemeToggle() {

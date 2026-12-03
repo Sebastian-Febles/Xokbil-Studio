@@ -56,9 +56,9 @@ export const navGroups: readonly NavGroup[] = [
     icon: 'orders',
     roles: ['admin', 'counter'],
     items: [
-      { to: '/pedidos/configurador', label: 'Nuevo pedido', roles: ['admin', 'counter'] },
-      { to: '/pedidos', label: 'Pedidos', roles: ['admin', 'counter'] },
-      { to: '/pedidos?vista=cotizaciones', label: 'Cotizaciones', roles: ['admin', 'counter'] },
+      { to: '/pedidos/configurador', label: 'Nuevo pedido', icon: 'plus', roles: ['admin', 'counter'] },
+      { to: '/pedidos', label: 'Pedidos', icon: 'orders', roles: ['admin', 'counter'] },
+      { to: '/pedidos?vista=cotizaciones', label: 'Cotizaciones', icon: 'calendar', roles: ['admin', 'counter'] },
     ],
   },
   {
@@ -68,8 +68,8 @@ export const navGroups: readonly NavGroup[] = [
     icon: 'board',
     roles: ['admin', 'production'],
     items: [
-      { to: '/produccion', label: 'Tablero', roles: ['admin', 'production'] },
-      { to: '/produccion?vista=fichas', label: 'Fichas técnicas', roles: ['admin', 'production'] },
+      { to: '/produccion', label: 'Tablero', icon: 'board', roles: ['admin', 'production'] },
+      { to: '/produccion?vista=fichas', label: 'Fichas técnicas', icon: 'print', roles: ['admin', 'production'] },
     ],
   },
   {
@@ -79,11 +79,11 @@ export const navGroups: readonly NavGroup[] = [
     icon: 'box',
     roles: ['admin', 'counter', 'production'],
     items: [
-      { to: '/inventario?tab=prendas', label: 'Prendas terminadas', roles: ['admin', 'counter', 'production'] },
-      { to: '/inventario?tab=telas', label: 'Materiales', roles: ['admin', 'counter', 'production'] },
-      { to: '/inventario?tab=bordados', label: 'Bordados', roles: ['admin', 'counter', 'production'] },
-      { to: '/inventario?tab=ajustes', label: 'Ajustes de stock', roles: ['admin', 'counter', 'production'] },
-      { to: '/inventario?tab=etiquetas', label: 'Etiquetas', roles: ['admin', 'counter', 'production'] },
+      { to: '/inventario?tab=prendas', label: 'Prendas terminadas', icon: 'sew', roles: ['admin', 'counter', 'production'] },
+      { to: '/inventario?tab=telas', label: 'Materiales', icon: 'layers', roles: ['admin', 'counter', 'production'] },
+      { to: '/inventario?tab=bordados', label: 'Bordados', icon: 'stitch', roles: ['admin', 'counter', 'production'] },
+      { to: '/inventario?tab=ajustes', label: 'Ajustes de stock', icon: 'list', roles: ['admin', 'counter', 'production'] },
+      { to: '/inventario?tab=etiquetas', label: 'Etiquetas', icon: 'barcode', roles: ['admin', 'counter', 'production'] },
     ],
   },
   {
@@ -101,8 +101,8 @@ export const navGroups: readonly NavGroup[] = [
     icon: 'people',
     roles: ['admin', 'counter'],
     items: [
-      { to: '/clientes', label: 'Clientes', roles: ['admin', 'counter'] },
-      { to: '/clientes?vista=por-cobrar', label: 'Cuentas por cobrar', roles: ['admin', 'counter'] },
+      { to: '/clientes', label: 'Clientes', icon: 'people', roles: ['admin', 'counter'] },
+      { to: '/clientes?vista=por-cobrar', label: 'Cuentas por cobrar', icon: 'wallet', roles: ['admin', 'counter'] },
     ],
   },
   {
@@ -112,9 +112,9 @@ export const navGroups: readonly NavGroup[] = [
     icon: 'truck',
     roles: ['admin'],
     items: [
-      { to: '/compras', label: 'Compras', roles: ['admin'] },
-      { to: '/proveedores', label: 'Proveedores', roles: ['admin'] },
-      { to: '/gastos', label: 'Gastos', roles: ['admin'] },
+      { to: '/compras', label: 'Compras', icon: 'cart', roles: ['admin'] },
+      { to: '/proveedores', label: 'Proveedores', icon: 'truck', roles: ['admin'] },
+      { to: '/gastos', label: 'Gastos', icon: 'wallet-out', roles: ['admin'] },
     ],
   },
   {
@@ -132,10 +132,10 @@ export const navGroups: readonly NavGroup[] = [
     icon: 'settings',
     roles: ['admin', 'counter', 'production'],
     items: [
-      { to: '/preferencias?tab=taller', label: 'Taller', roles: ['admin'] },
-      { to: '/preferencias?tab=precios', label: 'Precios', roles: ['admin'] },
-      { to: '/preferencias?tab=equipo', label: 'Equipo', roles: ['admin'] },
-      { to: '/cuenta', label: 'Mi cuenta', roles: ['admin', 'counter', 'production'] },
+      { to: '/preferencias?tab=taller', label: 'Taller', icon: 'pin', roles: ['admin'] },
+      { to: '/preferencias?tab=precios', label: 'Precios', icon: 'tag', roles: ['admin'] },
+      { to: '/preferencias?tab=equipo', label: 'Equipo', icon: 'team', roles: ['admin'] },
+      { to: '/cuenta', label: 'Mi cuenta', icon: 'people', roles: ['admin', 'counter', 'production'] },
     ],
   },
 ]
@@ -522,32 +522,40 @@ export function WorkshopShell({
           <span className="meta">{workshopName} · {label}</span>
           <ThemeToggle />
         </div>
-        {visibleGroups.map((group) => {
-          const singleTo = group.to ?? (group.items?.length === 1 ? group.items[0].to : undefined)
-          if (singleTo) {
-            const active = isNavLinkActive(singleTo, location.pathname, location.search)
-            return <Link key={group.id} to={singleTo} className="more-sheet-link" aria-current={active ? 'page' : undefined}
-              onClick={() => setMoreOpen(false)}>
-              <Icon name={group.icon} />
-              <span>{group.items?.length === 1 ? group.items[0].label : group.label}</span>
-              {group.id === 'inicio' && pendingCount > 0 && <span className="count-pill">{pendingCount}</span>}
-            </Link>
+        {(() => {
+          // Las secciones de una sola pantalla van juntas arriba como accesos rápidos.
+          const single = visibleGroups.flatMap((group) => {
+            const to = group.to ?? (group.items?.length === 1 ? group.items[0].to : undefined)
+            if (!to) return []
+            const item = group.items?.length === 1 ? group.items[0] : undefined
+            return [{ id: group.id, to, label: item?.label ?? group.label, icon: item?.icon ?? group.icon }]
+          })
+          const tile = (key: string, to: string, text: string, icon: IconName, badge?: number) => {
+            const active = isNavLinkActive(to, location.pathname, location.search)
+            return <li key={key}>
+              <Link to={to} className="more-sheet-tile" aria-current={active ? 'page' : undefined} onClick={() => setMoreOpen(false)}>
+                <span className="more-sheet-icon" aria-hidden="true"><Icon name={icon} /></span>
+                <span className="more-sheet-label">{text}</span>
+                {badge ? <span className="count-pill more-sheet-badge">{badge}</span> : null}
+              </Link>
+            </li>
           }
-          return <div key={group.id} className="more-sheet-group">
-            <h3 className="more-sheet-heading">{group.label}</h3>
-            <ul>
-              {group.items?.map((item) => {
-                const active = isNavLinkActive(item.to, location.pathname, location.search)
-                return <li key={item.to}>
-                  <Link to={item.to} className="more-sheet-link" aria-current={active ? 'page' : undefined}
-                    onClick={() => setMoreOpen(false)}>
-                    <span>{item.label}</span>
-                  </Link>
-                </li>
-              })}
-            </ul>
-          </div>
-        })}
+          return <>
+            {single.length > 0 && <section className="more-sheet-group" aria-labelledby="more-accesos">
+              <h3 id="more-accesos" className="more-sheet-heading">Accesos rápidos</h3>
+              <ul className="more-sheet-grid">
+                {single.map((entry) => tile(entry.id, entry.to, entry.label, entry.icon, entry.id === 'inicio' ? pendingCount : undefined))}
+              </ul>
+            </section>}
+            {visibleGroups.filter((group) => !single.some((entry) => entry.id === group.id)).map((group) =>
+              <section key={group.id} className="more-sheet-group" aria-labelledby={`more-${group.id}`}>
+                <h3 id={`more-${group.id}`} className="more-sheet-heading"><Icon name={group.icon} />{group.label}</h3>
+                <ul className="more-sheet-grid">
+                  {group.items?.map((item) => tile(item.to, item.to, item.label, item.icon ?? group.icon))}
+                </ul>
+              </section>)}
+          </>
+        })()}
         <div className="more-sheet-controls">{controls}</div>
       </div>
     </BottomSheet>

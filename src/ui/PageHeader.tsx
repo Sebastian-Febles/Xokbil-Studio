@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useFloatingAlign } from './useFloatingAlign'
 import { Icon, type IconName } from './visuals'
 
 export type PageSecondaryAction = {
@@ -25,6 +26,8 @@ export function PageHeader({
   const menuId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuAlign = useFloatingAlign(menuRef, menuOpen)
 
   useEffect(() => {
     if (!menuOpen) return
@@ -79,7 +82,7 @@ export function PageHeader({
             onClick={() => setMenuOpen((open) => !open)}>
             <Icon name="more" />
           </button>
-          {menuOpen && <div id={menuId} className="floating-menu" role="menu">
+          {menuOpen && <div ref={menuRef} id={menuId} className="floating-menu" data-align={menuAlign} role="menu">
             {secondaryActions.map((action) => action.to
               ? <Link key={action.label} role="menuitem" className="floating-menu-item" to={action.to} onClick={() => setMenuOpen(false)}>
                 {action.icon && <Icon name={action.icon} />}<span>{action.label}</span>
