@@ -4,7 +4,7 @@ export function PrivacyNoticeDrawer({ open, onClose }: { open: boolean; onClose:
   return <Drawer
     open={open}
     title="Aviso de privacidad"
-    subtitle="Xokbil Studio · Tekit, Yucatán"
+    subtitle="Xokbil Studio · Hecho para Tekit, Yucatán"
     onClose={onClose}
   >
     <div className="privacy-content">

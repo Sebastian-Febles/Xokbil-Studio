@@ -124,7 +124,7 @@ export function CounterSalesPage({ client, workshop, workshopName, role }: DataP
     {
       key: 'date',
       header: 'Fecha',
-      width: '160px',
+      width: '140px',
       mobileRole: 'meta',
       render: (sale) => dateTimeFmt.format(new Date(sale.createdAt)),
     },
@@ -149,7 +149,7 @@ export function CounterSalesPage({ client, workshop, workshopName, role }: DataP
     {
       key: 'status',
       header: 'Estado',
-      width: '125px',
+      width: '115px',
       mobileRole: 'status',
       render: (sale) => <span className="tag" data-sale-status={sale.status}>
         {sale.status === 'cancelled' ? 'Cancelada' : 'Completada'}
@@ -159,7 +159,7 @@ export function CounterSalesPage({ client, workshop, workshopName, role }: DataP
       key: 'total',
       header: 'Total',
       align: 'end',
-      width: '125px',
+      width: '110px',
       mobileRole: 'value',
       render: (sale) => money.format(sale.totalCents / 100),
     },
