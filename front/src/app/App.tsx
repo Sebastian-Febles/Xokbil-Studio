@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Link, Route, Routes } from 'react-router-dom'
 import { AccessScreen, roleLabels, WorkshopAccess, type Membership } from '../auth/WorkshopAccess'
+import type { AuthCallbackResult } from '../domain/account'
 import { loadSupabaseClient } from '../../../apis/supabaseClient'
 import { LoadingData } from '../ui/LoadingData'
 import { AccountPage } from '../features/account/AccountPage'
@@ -73,7 +74,7 @@ function WorkshopRoutes({ client, membership, controls }: {
   </WorkshopShell>
 }
 
-export function App() {
+export function App({ initialAuthCallback }: { initialAuthCallback?: AuthCallbackResult }) {
   const [client, setClient] = useState<SupabaseClient | null>()
   useEffect(() => {
     let active = true
@@ -86,7 +87,7 @@ export function App() {
   if (!client) return <AccessScreen title="Configuración incompleta">
     <p>Falta la conexión con Supabase. Copia <code>.env.example</code> a <code>.env.local</code>, completa la URL y la clave publicable, y reinicia el servidor.</p>
   </AccessScreen>
-  return <WorkshopAccess client={client}>{(membership, userId, controls) =>
+  return <WorkshopAccess client={client} initialAuthCallback={initialAuthCallback}>{(membership, userId, controls) =>
     <WorkshopRoutes key={`${userId}:${membership.id}`} client={client} membership={membership} controls={controls} />
   }</WorkshopAccess>
 }

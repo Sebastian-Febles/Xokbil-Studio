@@ -213,7 +213,56 @@ Este documento describe los casos de uso implementados en **Xokbil Studio**. Tod
 - **Flujo principal:**
   1. En **Preferencias → Taller** (`/preferencias?tab=taller`), actualiza dirección, teléfono, correo, RFC, pie de ticket, vigencia predeterminada de cotizaciones y umbrales de existencia baja para telas, hilos y prendas (`set_workshop_settings`).
   2. En **Preferencias → Precios** (`/preferencias?tab=precios`), ajusta las tarifas base de guayabera, guayamisa y filipina, recargo de manga larga, costo por alforza, por bolsa, por millar de puntadas y porcentaje de margen (`set_workshop_price_list`).
-  3. En **Preferencias → Equipo** (`/preferencias?tab=equipo`), consulta las cuentas con acceso al taller, su rol y fecha de ingreso (`workshop_team`).
+  3. En **Preferencias → Equipo** (`/preferencias?tab=equipo`), consulta las cuentas con acceso al taller, su rol y fecha de ingreso (`workshop_team`) y administra invitaciones del taller (`CU-21`).
 - **Reglas:**
   - Las tarifas se guardan en centavos enteros ≥ 0 y el margen en un entero de 0 a 300 %.
   - La consulta del equipo solo expone usuarios con membresía en el taller actual.
+
+### CU-18 · Página de inicio pública y registro de cuenta con verificación por correo
+- **Actor:** Visitante sin sesión.
+- **Rol:** Público (sin autenticación previa).
+- **Flujo principal:**
+  1. Al entrar sin sesión, visualiza la página pública de inicio con beneficios de la herramienta, franja de acceso por invitación, cambio de tema y botones **Crear cuenta** e **Iniciar sesión**.
+  2. En **Crear cuenta**, captura nombre completo, correo electrónico, contraseña con indicador en vivo (mínimo 8 caracteres, letras y números), confirmación y acepta el aviso de privacidad (consultable en un cajón lateral).
+  3. El sistema registra la cuenta en Supabase Auth (`signUp`) con `full_name` y `emailRedirectTo`. Si la confirmación de correo está activa, muestra la pantalla **Verifica tu correo** con 6 cuadros numéricos (pegar código completo, `inputmode="numeric"`, `autocomplete="one-time-code"`), botón **Reenviar código** con espera de 60 s y **Cambiar correo**.
+  4. El usuario confirma escribiendo el código de 6 dígitos (`verifyOtp` tipo `signup`) o abriendo el enlace recibido por correo (absorbido antes de montar `HashRouter` en `front/src/main.tsx` y limpiando la URL hacia `#/`).
+- **Reglas:**
+  - Si la confirmación por correo está desactivada en Supabase y se devuelve sesión inmediata, se omite el paso de verificación.
+  - Nunca se revela si un correo ya existía en el sistema.
+  - Si un usuario intenta iniciar sesión con correo sin confirmar, se ofrece un botón directo para reenviar el código y pasar a verificación.
+
+### CU-19 · Recuperación de contraseña por código o enlace
+- **Actor:** Usuario sin sesión que olvidó su contraseña.
+- **Rol:** Público (correo registrado).
+- **Flujo principal:**
+  1. Desde **Iniciar sesión**, abre **¿Olvidaste tu contraseña?** e ingresa su correo electrónico (`resetPasswordForEmail`).
+  2. El sistema responde siempre con el mensaje neutro **«Si el correo está registrado, te enviamos un código.»** y muestra la pantalla de 6 dígitos (con espera de 60 s para reenviar y opción de cambiar correo).
+  3. Al confirmar el código (`verifyOtp` tipo `recovery`) o al volver desde el enlace de recuperación del correo (`type=recovery` o PKCE `redirectType=recovery`), abre directamente la pantalla **Nueva contraseña**.
+  4. Captura y confirma la nueva contraseña (`updateUser`), muestra **Contraseña actualizada** y entra al taller.
+- **Reglas:**
+  - Nunca se confirma ni niega la existencia de un correo electrónico.
+  - La nueva contraseña cumple los mismos requisitos de longitud y combinación de letras y números que el registro y **Mi cuenta**.
+
+### CU-20 · Bienvenida para cuentas sin taller (registrar taller o aceptar invitación)
+- **Actor:** Usuario autenticado sin membresía en `workshop_members`.
+- **Rol:** Autenticado (sin taller asignado).
+- **Flujo principal:**
+  1. Al iniciar sesión sin talleres asociados, el sistema muestra la pantalla de bienvenida con dos opciones y botón **Cerrar sesión**.
+  2. **Registrar mi taller:** captura el nombre del taller (2 a 100 caracteres) y ejecuta `create_workshop`; el usuario queda asignado como `admin` y entra de inmediato al taller.
+  3. **Tengo un código de invitación:** captura un código legible de 8 caracteres y ejecuta `accept_workshop_invite`; entra de inmediato con el rol asignado en la invitación.
+- **Reglas:**
+  - Una cuenta puede crear como máximo **3 talleres**.
+  - El slug del taller se genera de forma única a partir del nombre.
+  - Si la cuenta ya pertenece al taller de la invitación, la operación se rechaza sin consumir el código.
+
+### CU-21 · Invitaciones del equipo (Preferencias → Equipo)
+- **Actor:** Administrador del taller.
+- **Rol:** `admin`.
+- **Flujo principal:**
+  1. En **Preferencias → Equipo** (`/preferencias?tab=equipo`), pulsa **Invitar persona** para abrir el cajón de nueva invitación.
+  2. Elige el rol (**Mostrador** o **Producción**) con vigencia de 7 días y ejecuta `create_workshop_invite`.
+  3. Recibe el código legible de 8 caracteres (sin `0`/`O` ni `1`/`I`), con acciones **Copiar código** y **Compartir por WhatsApp** (`wa.me` sin número, solo texto).
+  4. En la tabla de invitaciones consulta código, rol, vencimiento y estado (**Vigente**, **Usada**, **Vencida** o **Revocada**), y puede **Revocar** cualquier invitación vigente mediante `revoke_workshop_invite`.
+- **Reglas:**
+  - Solo `admin` puede leer `workshop_invites`, generar códigos o revocarlos; `counter`, `production` y usuarios de otros talleres no tienen acceso.
+  - Una invitación usada, vencida o revocada no puede reutilizarse; una invitación ya usada no puede revocarse.

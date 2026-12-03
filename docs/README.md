@@ -4,7 +4,7 @@
 
 | Documento | Contenido |
 | --- | --- |
-| [requisitos.md](requisitos.md) | Casos de uso (`CU-01` a `CU-17`) con actor, rol, flujo principal y reglas de negocio. |
+| [requisitos.md](requisitos.md) | Casos de uso (`CU-01` a `CU-21`) con actor, rol, flujo principal y reglas de negocio. |
 | [diseno.md](diseno.md) | Sistema visual: paleta clara y oscura (grafito y jade), tipografía, componentes `front/src/ui/`, navegación por dispositivo e impresión. |
 | [contrato-api.md](contrato-api.md) | Referencia de todas las funciones públicas RPC de Supabase, parámetros, roles permitidos, retorno y errores. |
 | [base-de-datos.md](base-de-datos.md) | Diagrama entidad-relación, diccionario de datos y políticas de acceso por rol. |
