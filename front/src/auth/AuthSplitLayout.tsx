@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { ThemeToggle } from '../ui/ThemeToggle'
-import { Greca, Icon, type IconName } from '../ui/visuals'
-import { WorkshopLogo } from '../ui/WorkshopLogo'
+import { Greca, Icon, StitchLine, type IconName } from '../ui/visuals'
+import { XokbilLockup } from '../ui/XokbilEmblem'
 
 const LiveOrderSheet = lazy(() => import('./LiveOrderSheet').then((m) => ({ default: m.LiveOrderSheet })))
 
@@ -25,19 +25,16 @@ export function AuthSplitLayout({
   return <div className="auth-split-shell">
     <aside className="auth-split-brand" aria-label="Presentación de Xokbil Studio">
       <Greca className="auth-split-greca" />
-      <svg className="stitch-line auth-split-stitch" viewBox="0 0 420 20" fill="none" aria-hidden="true">
-        <path
-          d="M4 10 C 90 2, 160 18, 250 10 S 360 4, 416 10"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeDasharray="6 6"
-          pathLength={100}
-        />
-      </svg>
+      <StitchLine
+        className="auth-split-stitch"
+        viewBox="0 0 420 20"
+        d="M4 10 C 90 2, 160 18, 250 10 S 360 4, 416 10"
+        dash="1.6 1.6"
+      />
 
       <div className="auth-split-brand-inner">
         <div className="auth-split-brand-logo">
-          <WorkshopLogo />
+          <XokbilLockup />
         </div>
 
         <div className="auth-split-brand-copy">
@@ -45,7 +42,7 @@ export function AuthSplitLayout({
             Tu taller, <em>en orden</em>, del primer trazo a la entrega
           </h2>
           <p className="auth-split-brand-lead">
-            Un solo folio conecta mostrador, bordado y confección en Tekit, Yucatán.
+            Un solo folio conecta mostrador, bordado y confección de los talleres de Tekit, Yucatán.
           </p>
         </div>
 
@@ -69,7 +66,7 @@ export function AuthSplitLayout({
         <Greca className="auth-split-mobile-greca" />
         <div className="auth-split-mobile-bar-inner">
           <div className="auth-split-mobile-logo">
-            <WorkshopLogo />
+            <XokbilLockup />
           </div>
           <ThemeToggle />
         </div>

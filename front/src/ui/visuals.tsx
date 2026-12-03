@@ -76,3 +76,40 @@ export function Greca({ className = '' }: { className?: string }) {
     <rect width="100%" height="100%" fill={`url(#${id})`} />
   </svg>
 }
+
+/**
+ * Línea de puntada que se "cose" de izquierda a derecha: la máscara sólida avanza con
+ * stroke-dashoffset y deja ver la línea punteada debajo (CSS en .stitch-line .stitch-mask).
+ */
+export function StitchLine({
+  className = '',
+  viewBox,
+  d,
+  strokeWidth = 1.5,
+  dash = '6 6',
+  preserveAspectRatio,
+}: {
+  className?: string
+  viewBox: string
+  d: string
+  strokeWidth?: number
+  dash?: string
+  preserveAspectRatio?: string
+}) {
+  const id = useId()
+  const [x, y, width, height] = viewBox.split(/\s+/).map(Number)
+  return <svg
+    className={`stitch-line ${className}`.trim()}
+    viewBox={viewBox}
+    fill="none"
+    aria-hidden="true"
+    preserveAspectRatio={preserveAspectRatio}
+  >
+    <defs>
+      <mask id={id} maskUnits="userSpaceOnUse" x={x} y={y} width={width} height={height}>
+        <path className="stitch-mask" d={d} stroke="#fff" strokeWidth={strokeWidth * 4} pathLength={100} strokeDasharray="100 102" />
+      </mask>
+    </defs>
+    <path d={d} stroke="currentColor" strokeWidth={strokeWidth} strokeDasharray={dash} pathLength={100} mask={`url(#${id})`} />
+  </svg>
+}

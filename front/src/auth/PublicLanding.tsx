@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { INTRO_SESSION_KEY, shouldPlayIntro } from '../domain/emblem'
 import { formatAnimatedCount, PRODUCT_METRICS } from '../domain/presentation'
 import { ThemeToggle } from '../ui/ThemeToggle'
-import { Greca, Icon, type IconName } from '../ui/visuals'
-import { WorkshopLogo } from '../ui/WorkshopLogo'
+import { Greca, Icon, StitchLine, type IconName } from '../ui/visuals'
+import { XokbilEmblem, XokbilLockup } from '../ui/XokbilEmblem'
 import { AppTourMockups } from './AppTourMockups'
+import { LandingIntro } from './LandingIntro'
 import { LiveOrderSheet } from './LiveOrderSheet'
 import { PrivacyNoticeDrawer } from './PrivacyNoticeDrawer'
 
@@ -100,6 +102,21 @@ function isReducedMotion(): boolean {
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+type IntroPhase = 'playing' | 'revealing' | 'done'
+
+/** Decide si el intro de marca se muestra; lo marca como visto para el resto de la sesión. */
+function initialIntroPhase(): IntroPhase {
+  if (typeof window === 'undefined') return 'done'
+  let seen = false
+  try {
+    seen = window.sessionStorage.getItem(INTRO_SESSION_KEY) === '1'
+    window.sessionStorage.setItem(INTRO_SESSION_KEY, '1')
+  } catch {
+    seen = false
+  }
+  return shouldPlayIntro(seen, isReducedMotion()) ? 'playing' : 'done'
+}
+
 function useRevealOnce<T extends HTMLElement>() {
   const ref = useRef<T>(null)
   const [visible, setVisible] = useState(() => isReducedMotion())
@@ -184,6 +201,7 @@ export function PublicLanding({
   const [privacyOpen, setPrivacyOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [introPhase, setIntroPhase] = useState<IntroPhase>(initialIntroPhase)
   const metricsReveal = useRevealOnce<HTMLElement>()
 
   useEffect(() => {
@@ -211,7 +229,11 @@ export function PublicLanding({
     target.scrollIntoView({ behavior: isReducedMotion() ? 'auto' : 'smooth', block: 'start' })
   }
 
-  return <div className="landing-page">
+  return <div className="landing-page" data-ready={introPhase === 'playing' ? undefined : 'true'}>
+    {introPhase !== 'done' && <LandingIntro
+      onReveal={() => setIntroPhase('revealing')}
+      onDone={() => setIntroPhase('done')}
+    />}
     <a className="skip-link" href="#inicio-contenido" onClick={(event) => {
       event.preventDefault()
       document.getElementById('inicio-contenido')?.focus()
@@ -224,7 +246,7 @@ export function PublicLanding({
       <Greca className="landing-greca" />
       <div className="landing-container landing-header-inner">
         <div className="landing-brand">
-          <WorkshopLogo />
+          <XokbilLockup />
         </div>
 
         <nav className="landing-nav-desktop" aria-label="Secciones de la presentación">
@@ -287,15 +309,12 @@ export function PublicLanding({
       {/* b. Héroe en dos columnas */}
       <section className="landing-hero" aria-labelledby="landing-hero-title">
         <Greca className="landing-hero-greca" />
-        <svg className="stitch-line landing-hero-stitch" viewBox="0 0 1120 80" fill="none" aria-hidden="true">
-          <path
-            d="M8 58 C 190 12, 390 74, 600 32 S 930 16, 1112 52"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeDasharray="7 7"
-            pathLength={100}
-          />
-        </svg>
+        <StitchLine
+          className="landing-hero-stitch"
+          viewBox="0 0 1120 80"
+          d="M8 58 C 190 12, 390 74, 600 32 S 930 16, 1112 52"
+          dash="0.9 0.9"
+        />
 
         <div className="landing-container landing-hero-grid">
           <div className="landing-hero-copy">
@@ -366,15 +385,13 @@ export function PublicLanding({
           </div>
 
           <div className="landing-steps-wrap">
-            <svg className="stitch-line landing-steps-stitch" viewBox="0 0 900 24" fill="none" aria-hidden="true">
-              <path
-                d="M90 12 H810"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeDasharray="6 6"
-                pathLength={100}
-              />
-            </svg>
+            <StitchLine
+              className="landing-steps-stitch"
+              viewBox="0 0 900 24"
+              d="M90 12 H810"
+              strokeWidth={1.6}
+              dash="1.2 1.2"
+            />
             <ol className="landing-steps-grid">
               {steps.map((step, index) => (
                 <li
@@ -478,20 +495,29 @@ export function PublicLanding({
         </div>
       </RevealSection>
 
-      {/* h. Hecho en Tekit */}
+      {/* h. Hecho para Tekit */}
       <RevealSection labelledBy="landing-tekit-title" className="landing-section">
         <div className="landing-container">
           <div className="landing-tekit-block">
             <Greca className="landing-tekit-greca" />
-            <div className="landing-tekit-inner">
-              <h2 id="landing-tekit-title" className="landing-heading">
-                Hecho en <em>Tekit</em>, para el oficio de la guayabera
-              </h2>
-              <p>
-                En Tekit, cada alforza, cuello y tira bordada guarda horas de trabajo familiar. Xokbil Studio nace
-                junto a talleres reales para sustituir libretas sueltas por folios claros, conservar los detalles de
-                cada prenda y cuidar el ritmo entre mostrador, bordado y confección sin perder el trato cercano.
-              </p>
+            <div className="landing-tekit-layout">
+              <div className="landing-tekit-inner">
+                <p className="landing-kicker landing-tekit-kicker">Tekit, Yucatán · capital de la guayabera</p>
+                <h2 id="landing-tekit-title" className="landing-heading">
+                  Hecho para <em>Tekit</em> y el oficio de la guayabera
+                </h2>
+                <p>
+                  En Tekit, cada alforza, cuello y tira bordada guarda horas de trabajo familiar. Xokbil Studio se
+                  diseñó pensando en esos talleres: cambia las libretas sueltas por folios claros, conserva los
+                  detalles de cada prenda y cuida el ritmo entre mostrador, bordado y confección sin perder el trato
+                  cercano.
+                </p>
+                <p className="landing-tekit-name">
+                  En maya, <em>xokbil chuuy</em> es el punto de cruz que se borda contando hilos. Así está hecho
+                  nuestro emblema: puntada por puntada.
+                </p>
+              </div>
+              <XokbilEmblem className="landing-tekit-emblem" stitch />
             </div>
           </div>
         </div>
@@ -524,8 +550,8 @@ export function PublicLanding({
     <footer className="landing-footer">
       <div className="landing-container landing-footer-inner">
         <div className="landing-footer-brand">
-          <WorkshopLogo />
-          <p>© Xokbil Studio · Tekit, Yucatán</p>
+          <XokbilLockup />
+          <p>© Xokbil Studio · Hecho para Tekit, Yucatán</p>
         </div>
         <div className="landing-footer-links">
           <button type="button" className="landing-text-button" onClick={() => setPrivacyOpen(true)}>
