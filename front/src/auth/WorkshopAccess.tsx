@@ -1,19 +1,26 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
-  loadUserMemberships, roleLabels, signInWithEmail, signOutLocal, subscribeAuthState,
+  loadUserMemberships, roleLabels, signOutLocal, subscribeAuthState,
   type Membership, type WorkshopRole,
 } from '../../../apis/auth'
+import type { AuthCallbackResult } from '../domain/account'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { Greca } from '../ui/visuals'
 import { WorkshopLogo } from '../ui/WorkshopLogo'
+import { ForgotPasswordFlow, LoginForm, RecoveryPasswordForm, SignUpFlow } from './AuthForms'
+import { PublicLanding } from './PublicLanding'
+import { WorkshopWelcome } from './WorkshopWelcome'
 
 export { roleLabels, type Membership, type WorkshopRole }
 
 type AccessProps = {
   client: SupabaseClient
+  initialAuthCallback?: AuthCallbackResult
   children: (membership: Membership, userId: string, controls: ReactNode) => ReactNode
 }
+
+type PublicView = 'landing' | 'login' | 'signup' | 'forgot'
 
 export function AccessScreen({ title, children }: { title: string; children: ReactNode }) {
   return <main className="access-page">
@@ -27,52 +34,6 @@ export function AccessScreen({ title, children }: { title: string; children: Rea
       {children}
     </section>
   </main>
-}
-
-function Login({ client }: { client: SupabaseClient }) {
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
-
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (pending) return
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const email = String(fields.get('email') ?? '').trim()
-    const password = String(fields.get('password') ?? '')
-    setPending(true)
-    setError('')
-    try {
-      const result = await signInWithEmail(client, email, password)
-      if (result.failed) {
-        const message = result.errorCode === 'invalid_credentials'
-          ? 'El correo o la contraseña son incorrectos.'
-          : result.errorCode === 'email_not_confirmed'
-            ? 'Confirma tu correo antes de iniciar sesión.'
-            : 'No pudimos iniciar sesión. Intenta de nuevo en un momento.'
-        setError(message)
-      } else {
-        form.reset()
-      }
-    } catch {
-      setError('No pudimos conectar con Supabase. Revisa tu conexión e intenta de nuevo.')
-    } finally {
-      setPending(false)
-    }
-  }
-
-  return <AccessScreen title="Inicia sesión en tu taller">
-    <form className="workflow-card" onSubmit={signIn}>
-      <label className="field"><span>Correo electrónico</span>
-        <input name="email" type="email" autoComplete="username" required />
-      </label>
-      <label className="field"><span>Contraseña</span>
-        <input name="password" type="password" autoComplete="current-password" required />
-      </label>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      <button className="button" type="submit" disabled={pending}>{pending ? 'Iniciando sesión…' : 'Iniciar sesión'}</button>
-    </form>
-  </AccessScreen>
 }
 
 function MemberAccess({ client, userId, render }: { client: SupabaseClient; userId: string; render: AccessProps['children'] }) {
@@ -110,6 +71,13 @@ function MemberAccess({ client, userId, render }: { client: SupabaseClient; user
     }
   }
 
+  function handleWorkshopJoined(workshopId: string) {
+    setMembershipId(workshopId)
+    setMemberships(null)
+    setLoadError(false)
+    setAttempt((value) => value + 1)
+  }
+
   const exit = <>
     <button className="button button-secondary" type="button" onClick={() => void signOut()} disabled={leaving}>
       {leaving ? 'Cerrando…' : 'Cerrar sesión'}
@@ -126,10 +94,9 @@ function MemberAccess({ client, userId, render }: { client: SupabaseClient; user
     </div>
   </AccessScreen>
   if (!memberships) return <AccessScreen title="Cargando tu acceso"><p role="status">Consultando tu taller…</p></AccessScreen>
-  if (!membership) return <AccessScreen title="Tu cuenta aún no tiene un taller">
-    <p>Pide a Administración que te asigne un taller y un rol.</p>
-    {exit}
-  </AccessScreen>
+  if (!membership) {
+    return <WorkshopWelcome client={client} exitControl={exit} onWorkshopJoined={handleWorkshopJoined} />
+  }
 
   return render(membership, userId, <>
     {memberships.length > 1 && <label className="role-control">
@@ -142,11 +109,75 @@ function MemberAccess({ client, userId, render }: { client: SupabaseClient; user
   </>)
 }
 
-export function WorkshopAccess({ client, children }: AccessProps) {
+export function WorkshopAccess({ client, initialAuthCallback, children }: AccessProps) {
   const [userId, setUserId] = useState<string | null>()
-  useEffect(() => subscribeAuthState(client, setUserId), [client])
+  const [recoveryMode, setRecoveryMode] = useState(initialAuthCallback?.kind === 'recovery')
+  const [publicView, setPublicView] = useState<PublicView>(
+    initialAuthCallback?.kind === 'error' ? 'login' : 'landing',
+  )
+  const [verifyEmail, setVerifyEmail] = useState('')
+  const [signUpStep, setSignUpStep] = useState<'form' | 'verify'>('form')
+  const [callbackError, setCallbackError] = useState(
+    initialAuthCallback?.kind === 'error' ? initialAuthCallback.errorMessage ?? '' : '',
+  )
+
+  const handleRecoveryEvent = useCallback(() => {
+    setRecoveryMode(true)
+  }, [])
+
+  useEffect(() => subscribeAuthState(client, setUserId, handleRecoveryEvent), [client, handleRecoveryEvent])
+
+  const finishRecovery = useCallback(() => {
+    setRecoveryMode(false)
+  }, [])
 
   if (userId === undefined) return <AccessScreen title="Abriendo Xokbil Studio"><p role="status">Comprobando la sesión…</p></AccessScreen>
-  if (!userId) return <Login client={client} />
+
+  if (userId && recoveryMode) {
+    return <AccessScreen title="Nueva contraseña">
+      <RecoveryPasswordForm client={client} onDone={finishRecovery} />
+    </AccessScreen>
+  }
+
+  if (!userId) {
+    if (publicView === 'landing') {
+      return <PublicLanding
+        onSignIn={() => { setCallbackError(''); setPublicView('login') }}
+        onSignUp={() => { setVerifyEmail(''); setSignUpStep('form'); setCallbackError(''); setPublicView('signup') }}
+      />
+    }
+    if (publicView === 'signup') {
+      return <AccessScreen title={signUpStep === 'verify' ? 'Verifica tu correo' : 'Crear cuenta'}>
+        <SignUpFlow
+          key={verifyEmail || 'form'}
+          client={client}
+          initialVerifyEmail={verifyEmail || undefined}
+          onStepChange={setSignUpStep}
+          onBackHome={() => { setVerifyEmail(''); setSignUpStep('form'); setPublicView('landing') }}
+          onGoSignIn={() => { setVerifyEmail(''); setSignUpStep('form'); setPublicView('login') }}
+        />
+      </AccessScreen>
+    }
+    if (publicView === 'forgot') {
+      return <AccessScreen title="Recuperar contraseña">
+        <ForgotPasswordFlow
+          client={client}
+          onBackSignIn={() => { setRecoveryMode(false); setPublicView('login') }}
+          onSetRecoveryMode={setRecoveryMode}
+        />
+      </AccessScreen>
+    }
+    return <AccessScreen title="Inicia sesión en tu taller">
+      <LoginForm
+        client={client}
+        initialNotice={callbackError}
+        onBackHome={() => { setCallbackError(''); setPublicView('landing') }}
+        onGoSignUp={() => { setVerifyEmail(''); setSignUpStep('form'); setCallbackError(''); setPublicView('signup') }}
+        onGoForgot={() => { setCallbackError(''); setPublicView('forgot') }}
+        onNeedEmailVerify={(email) => { setVerifyEmail(email); setSignUpStep('verify'); setCallbackError(''); setPublicView('signup') }}
+      />
+    </AccessScreen>
+  }
+
   return <MemberAccess key={userId} client={client} userId={userId} render={children} />
 }
