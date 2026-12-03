@@ -1,4 +1,6 @@
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
+import { greetingFor } from '../../domain/greeting'
 import { stageCounts, type Order } from '../../domain/orders'
 import { money } from '../../lib/format'
 import { DataTable, type DataTableColumn } from '../../ui/DataTable'
@@ -6,6 +8,7 @@ import { EmptyState } from '../../ui/EmptyState'
 import { KpiCard } from '../../ui/KpiCard'
 import { PageHeader } from '../../ui/PageHeader'
 import { Icon, StageTag } from '../../ui/visuals'
+import { XokbilEmblem } from '../../ui/XokbilEmblem'
 
 export type PendingTask = {
   id: string
@@ -80,10 +83,15 @@ export function Dashboard({
     }] : []),
   ]
 
+  const now = new Date()
+
   return <>
     <PageHeader
+      variant="hero"
+      kicker={greetingFor(now.getHours())}
       title="Inicio"
-      subtitle={dateFmt.format(new Date())}
+      subtitle={dateFmt.format(now)}
+      art={<XokbilEmblem stitch />}
       primaryAction={canSell
         ? <Link className="button" to="/venta"><Icon name="cart" />Nueva venta</Link>
         : <Link className="button" to="/produccion"><Icon name="board" />Abrir producción</Link>}
@@ -97,7 +105,7 @@ export function Dashboard({
       </div>
       {tasks.length > 0
         ? <ul className="tasks-list">
-          {tasks.map((task) => <li key={task.id}>
+          {tasks.map((task, index) => <li key={task.id} style={{ '--i': index } as CSSProperties}>
             <Link className="task-row" to={task.to}>
               <span className="task-row-label">{task.label}</span>
               <span className="task-row-right">
@@ -113,27 +121,37 @@ export function Dashboard({
     <div className="kpi-grid" aria-label="Indicadores del taller">
       <KpiCard
         label="Pedidos activos"
+        icon="board"
+        index={0}
         value={totals.active}
         to={canProduce ? '/produccion?etapa=activas' : '/pedidos'}
       />
       <KpiCard
         label="Listos para entrega"
+        icon="check"
+        index={1}
         value={totals.ready}
         to={canProduce ? '/produccion?etapa=Listo+para+entrega' : '/pedidos'}
       />
       {canSell
         ? <KpiCard
           label="Por cobrar"
+          icon="wallet"
+          index={2}
           value={money.format(pendingCents / 100)}
           to="/clientes?vista=por-cobrar"
         />
         : <KpiCard
           label="En bordado"
+          icon="stitch"
+          index={2}
           value={embroideryCount}
           to="/produccion?etapa=En+bordado"
         />}
       <KpiCard
         label="Prendas en existencia"
+        icon="tag"
+        index={3}
         value={finishedStock}
         to="/inventario?tab=prendas"
       />

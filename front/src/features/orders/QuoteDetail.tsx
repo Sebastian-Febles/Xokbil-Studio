@@ -9,7 +9,7 @@ import { Garment } from '../../ui/Garment'
 import { drawingNumber as measure, threadTone } from '../../ui/garmentShape'
 import { PageHeader } from '../../ui/PageHeader'
 import { Greca, Icon } from '../../ui/visuals'
-import { WorkshopLogo } from '../../ui/WorkshopLogo'
+import { XokbilLockup } from '../../ui/XokbilEmblem'
 import type { WorkshopSettings } from '../../../../apis/settings'
 import { EmbroideryZonesTable } from './Sales'
 
@@ -104,7 +104,7 @@ export function QuoteDetail({ quote, catalog, loadDst, onCancel, workshopName, s
     <div className="sheet-banner quote-banner">
       <Greca className="sheet-banner-greca" />
       <div className="quote-banner-brand">
-        <WorkshopLogo />
+        <XokbilLockup />
         <div>
           <strong>{quote.folio} · {draft.garment}</strong>
           <p className="meta">{contactName} · Vigente hasta el {validUntilText}</p>

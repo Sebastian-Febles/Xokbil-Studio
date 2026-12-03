@@ -7,7 +7,7 @@ import {
 import type { AuthCallbackResult } from '../domain/account'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { Greca } from '../ui/visuals'
-import { WorkshopLogo } from '../ui/WorkshopLogo'
+import { XokbilLockup } from '../ui/XokbilEmblem'
 import { ForgotPasswordFlow, LoginForm, RecoveryPasswordForm, SignUpFlow } from './AuthForms'
 import { AuthSplitLayout } from './AuthSplitLayout'
 import { WorkshopWelcome } from './WorkshopWelcome'
@@ -29,7 +29,7 @@ export function AccessScreen({ title, children }: { title: string; children: Rea
     <section className="card workflow-card access-card" aria-labelledby="access-title">
       <Greca className="access-greca" />
       <div className="access-header">
-        <WorkshopLogo />
+        <XokbilLockup />
         <ThemeToggle />
       </div>
       <h1 id="access-title">{title}</h1>

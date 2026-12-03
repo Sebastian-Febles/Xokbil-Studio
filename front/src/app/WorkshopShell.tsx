@@ -4,7 +4,7 @@ import { roleLabels, type WorkshopRole } from '../auth/WorkshopAccess'
 import { BottomSheet } from '../ui/BottomSheet'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { Greca, Icon, type IconName } from '../ui/visuals'
-import { WorkshopLogo } from '../ui/WorkshopLogo'
+import { XokbilEmblem } from '../ui/XokbilEmblem'
 
 export type NavLinkItem = {
   to: string
@@ -339,7 +339,8 @@ export function WorkshopShell({
     <header className="app-header">
       <Link to="/" className="brand" aria-label="Xokbil Studio, inicio">
         <Greca className="brand-greca" />
-        <WorkshopLogo decorative />
+        <XokbilEmblem className="brand-emblem" stitch />
+        <span className="brand-wordmark" aria-hidden="true">Xokbil Studio</span>
         <span className="brand-name">Xokbil Studio<span className="brand-status">{label}</span></span>
       </Link>
       <div className="topbar">

@@ -13,10 +13,15 @@ export type PageSecondaryAction = {
 }
 
 export function PageHeader({
-  title, subtitle, tag, meta, primaryAction, secondaryActions = [],
+  title, subtitle, tag, meta, primaryAction, secondaryActions = [], kicker, art, variant,
 }: {
   title: string
   subtitle?: ReactNode
+  /** Texto breve sobre el título, como el saludo de Inicio. */
+  kicker?: ReactNode
+  /** Ilustración decorativa detrás del contenido (solo en la variante hero). */
+  art?: ReactNode
+  variant?: 'hero'
   tag?: ReactNode
   meta?: ReactNode
   primaryAction?: ReactNode
@@ -52,8 +57,10 @@ export function PageHeader({
 
   const hasActions = Boolean(primaryAction || secondaryActions.length || meta)
 
-  return <header className="page-header">
+  return <header className={variant === 'hero' ? 'page-header page-header-hero' : 'page-header'}>
+    {art && <div className="page-header-art" aria-hidden="true">{art}</div>}
     <div className="page-header-main">
+      {kicker && <p className="page-header-kicker">{kicker}</p>}
       <div className="page-header-title">
         <h1 tabIndex={-1}>{title}</h1>
         {tag}

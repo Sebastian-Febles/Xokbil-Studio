@@ -1,7 +1,7 @@
 import { changeDue } from '../../domain/sales'
 import { money } from '../../lib/format'
 import { Greca } from '../../ui/visuals'
-import { WorkshopLogo } from '../../ui/WorkshopLogo'
+import { XokbilLockup } from '../../ui/XokbilEmblem'
 import type { CounterSaleRecord } from '../../../../apis/sales'
 import type { WorkshopSettings } from '../../../../apis/settings'
 
@@ -22,7 +22,7 @@ export function ReceiptTicket({
   return <article className="receipt-print" aria-label={`Ticket de venta ${sale.folio}`}>
     <header className="receipt-header">
       <Greca />
-      <WorkshopLogo />
+      <XokbilLockup />
       <strong>{workshopName}</strong>
       {settings.address && <span className="meta">{settings.address}</span>}
       {(settings.phone || settings.email) && <span className="meta">

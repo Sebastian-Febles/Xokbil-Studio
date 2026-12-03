@@ -8,7 +8,7 @@ import { KpiCard } from '../../ui/KpiCard'
 import { LoadingData } from '../../ui/LoadingData'
 import { PageHeader } from '../../ui/PageHeader'
 import { Greca, Icon } from '../../ui/visuals'
-import { WorkshopLogo } from '../../ui/WorkshopLogo'
+import { XokbilLockup } from '../../ui/XokbilEmblem'
 const wholeMoney = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })
 
 type PeriodPreset = 'today' | '7d' | 'month' | 'custom'
@@ -199,7 +199,7 @@ export function ReportsPage({ client, workshop, workshopName }: DataProps & { wo
         <div className="sheet-banner">
           <Greca className="sheet-banner-greca" />
           <div className="quote-banner-brand">
-            <WorkshopLogo />
+            <XokbilLockup />
             <div>
               <h2 id="cutoff-title">Corte de caja · {workshopName}</h2>
               <p className="meta">Periodo del {report.from} al {report.to}</p>
